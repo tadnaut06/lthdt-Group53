@@ -1,9 +1,9 @@
-# BATTLE TANK — BẢO VỆ ĐẠI BÀNG HQ
+# BATTLE TANK — BẢO VỆ ĐẠI BÀNG HeadQuarters
 
 Game bắn xe tăng 2D theo 10 đợt tấn công (Wave Defense), viết bằng **Godot 4.7 (.NET 8.0 / C#)**.
 Mã nguồn tách làm 3 tầng: lõi nghiệp vụ thuần C#, tầng kiểm thử và tầng hiển thị Godot.
 
-Đồ án môn **Lập trình hướng đối tượng — Lớp MI4090 (K69), Nhóm 53**.
+Đồ án môn **Lập trình hướng đối tượng — Lớp 174347, Nhóm 53**.
 
 ---
 
@@ -12,7 +12,7 @@ Mã nguồn tách làm 3 tầng: lõi nghiệp vụ thuần C#, tầng kiểm th
 Link tải: **https://github.com/tadnaut06/lthdt-Group53/releases**
 
 1. Mở link trên, chọn bản mới nhất.
-2. Tải file **`BattleTank_Win64.zip`** (khoảng 73 MB).
+2. Tải file **`BattleTank_Win64.zip`** (khoảng 71 MB).
 3. Giải nén, bạn được thư mục `BattleTank`.
 4. Giữ nguyên cả thư mục, chạy **`BattleTank.exe`** trong đó.
 
@@ -117,4 +117,3 @@ godot --path .
 ## 6. Tài liệu
 
 - [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — cơ chế, thông số, luồng màn hình.
-- `docs/*.pptx` — slide phân công công việc và báo cáo.
