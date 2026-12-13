@@ -7,6 +7,24 @@ Mã nguồn tách làm 3 tầng: lõi nghiệp vụ thuần C#, tầng kiểm th
 
 ---
 
+## Tải về và chơi ngay (không cần cài gì)
+
+Link tải: **https://github.com/tadnaut06/lthdt-Group53/releases**
+
+1. Mở link trên, chọn bản mới nhất.
+2. Tải file **`BattleTank_Win64.zip`** (khoảng 73 MB).
+3. Giải nén, bạn được thư mục `BattleTank`.
+4. Giữ nguyên cả thư mục, chạy **`BattleTank.exe`** trong đó.
+
+Lưu ý:
+
+- Chỉ cần **Windows 10/11 64-bit**. Không cần cài Godot, không cần cài .NET.
+- Nếu Windows hiện "Windows protected your PC": bấm **More info** → **Run anyway**. File chưa có chữ ký số nên Windows hay cảnh báo.
+- Đừng tách riêng file `.exe`. Game cần hai thư mục `data_BattleTank_windows_x86_64` và `Data` đi kèm.
+- File lưu game và điểm cao nằm trong `Data/saves/` và `Data/highscores.json`.
+
+---
+
 ## 1. Cấu trúc thư mục
 
 ```text
@@ -71,9 +89,7 @@ dotnet build BattleTank.sln
 
 ### Cách 1: chơi ngay, không cần cài Godot
 
-1. Vào mục **Releases** của repo, tải file `BattleTank_Win64.zip`.
-2. Giải nén, giữ nguyên cả thư mục (file `.exe` cần thư mục `data_BattleTank_windows_x86_64` và `Data` đi kèm).
-3. Chạy `BattleTank.exe`. Máy Windows 64-bit là chơi được.
+Xem mục **[Tải về và chơi ngay](#tải-về-và-chơi-ngay-không-cần-cài-gì)** ở đầu file.
 
 ### Cách 2: chạy từ mã nguồn
 
