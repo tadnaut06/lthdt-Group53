@@ -1,6 +1,6 @@
 # BATTLE TANK — BẢO VỆ ĐẠI BÀNG HQ
 
-Game bắn xe tăng 2D theo 10 đợt tấn công (Wave Defense), viết bằng **Godot 4.7 (.NET 8.0 / C#)**.
+Game bắn xe tăng 2D theo 10 đợt tấn công (Wave Defense), viết bằng **Godot 4.8 (.NET 10.0 / C#)**.
 Mã nguồn tách làm 3 tầng: lõi nghiệp vụ thuần C#, tầng kiểm thử và tầng hiển thị Godot.
 
 Đồ án môn **Lập trình hướng đối tượng — Lớp MI4090 (K69), Nhóm 53**.
@@ -52,8 +52,8 @@ Mã nguồn tách làm 3 tầng: lõi nghiệp vụ thuần C#, tầng kiểm th
 
 ## 2. Yêu cầu
 
-- **.NET 8.0 SDK** trở lên
-- **Godot 4.7 (.NET)** để chạy game
+- **.NET 10.0 SDK** trở lên
+- **Godot 4.8 (.NET)** để chạy game
 
 ---
 
@@ -69,7 +69,7 @@ dotnet build BattleTank.sln
 
 ## 4. Chạy game
 
-Mở thư mục dự án bằng **Godot 4.7 (.NET)** rồi nhấn **F5**, hoặc chạy:
+Mở thư mục dự án bằng **Godot 4.8 (.NET)** rồi nhấn **F5**, hoặc chạy:
 
 ```bash
 godot --path .
