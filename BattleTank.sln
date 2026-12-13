@@ -1,6 +1,6 @@
 ﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 2012
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "beta", "beta.csproj", "{B76C6EAB-E821-47CA-8F49-8DB5C262302A}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BattleTank", "BattleTank.csproj", "{B76C6EAB-E821-47CA-8F49-8DB5C262302A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BattleTank.Core", "src\BattleTank.Core\BattleTank.Core.csproj", "{A1B2C3D4-E5F6-4789-ABCD-111122223333}"
 EndProject

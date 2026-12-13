@@ -26,3 +26,7 @@ Thumbs.db
 desktop.ini
 *.tmp
 *.log
+
+# Save game & high score files (tao ra khi choi)
+Data/saves/
+Data/highscores.json

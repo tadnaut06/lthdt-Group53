@@ -10,7 +10,7 @@ metadata={
 
 [deps]
 
-source_file="res://tank_enemy.png"
+source_file="res://assets/tank_enemy.png"
 dest_files=["res://.godot/imported/tank_enemy.png-54a867bb04b3a14edc80a0370fb273ca.ctex"]
 
 [params]

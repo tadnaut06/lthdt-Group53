@@ -1,9 +1,9 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://EagleReaper.cs" id="1_reaper"]
-[ext_resource type="PackedScene" path="res://bullet.tscn" id="2_bullet"]
-[ext_resource type="PackedScene" path="res://enemytank.tscn" id="3_minion"]
-[ext_resource type="Texture2D" path="res://tank_enemy.png" id="4_tex"]
+[ext_resource type="Script" path="res://scripts/EagleReaper.cs" id="1_reaper"]
+[ext_resource type="PackedScene" path="res://scenes/bullet.tscn" id="2_bullet"]
+[ext_resource type="PackedScene" path="res://scenes/enemytank.tscn" id="3_minion"]
+[ext_resource type="Texture2D" path="res://assets/tank_enemy.png" id="4_tex"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_reaper"]
 size = Vector2(32, 32)

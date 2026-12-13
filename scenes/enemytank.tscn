@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://cwqah5p5hxi8s"]
 
-[ext_resource type="Script" uid="uid://c4e71f6kkimun" path="res://EnemyTank.cs" id="1_anctx"]
-[ext_resource type="PackedScene" uid="uid://cdbgqf0diastt" path="res://bullet.tscn" id="2_ymxya"]
-[ext_resource type="Texture2D" uid="uid://bamy8kuetbin" path="res://tank_enemy.png" id="3_anctx"]
+[ext_resource type="Script" uid="uid://c4e71f6kkimun" path="res://scripts/EnemyTank.cs" id="1_anctx"]
+[ext_resource type="PackedScene" uid="uid://cdbgqf0diastt" path="res://scenes/bullet.tscn" id="2_ymxya"]
+[ext_resource type="Texture2D" uid="uid://bamy8kuetbin" path="res://assets/tank_enemy.png" id="3_anctx"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jpyye"]
 size = Vector2(14, 14)
