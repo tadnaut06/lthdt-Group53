@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3qrwyxtctkw4"
-path="res://.godot/imported/tank_player.png-db157d09120cb9f23560ff45132a707d.ctex"
+path="res://.godot/imported/tank_player.png-0c9dcc2a45419272409f21f4126f3e9d.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/tank_player.png"
-dest_files=["res://.godot/imported/tank_player.png-db157d09120cb9f23560ff45132a707d.ctex"]
+dest_files=["res://.godot/imported/tank_player.png-0c9dcc2a45419272409f21f4126f3e9d.ctex"]
 
 [params]
 
