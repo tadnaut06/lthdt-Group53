@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://c6v2n4raebase"]
+
+[ext_resource type="Script" path="res://EagleBase.cs" id="1_eagle"]
+[ext_resource type="Texture2D" path="res://eagle.svg" id="2_eagle_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_eagle"]
+size = Vector2(16, 16)
+
+[node name="EagleBase" type="StaticBody2D" groups=["base"]]
+script = ExtResource("1_eagle")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2_eagle_tex")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_eagle")

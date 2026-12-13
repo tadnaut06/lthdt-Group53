@@ -1,0 +1,56 @@
+[gd_scene format=3 uid="uid://csdt2tqj6d88b"]
+
+[ext_resource type="PackedScene" uid="uid://c07gb5rmy7qak" path="res://playertank.tscn" id="1_ig7tw"]
+[ext_resource type="Texture2D" uid="uid://botygeehx8ihq" path="res://tileset.png" id="2_0xm2m"]
+[ext_resource type="PackedScene" uid="uid://cwqah5p5hxi8s" path="res://enemytank.tscn" id="3_h2yge"]
+[ext_resource type="PackedScene" uid="uid://c6v2n4raebase" path="res://base.tscn" id="4_base"]
+[ext_resource type="Script" uid="uid://djkjgg22dsoku" path="res://WaveManager.cs" id="5_wave"]
+[ext_resource type="PackedScene" path="res://miniboss.tscn" id="6_mini"]
+[ext_resource type="PackedScene" path="res://finalboss.tscn" id="7_final"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_h2yge"]
+texture = ExtResource("2_0xm2m")
+0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+0:0/0/custom_data_0 = "brick"
+1:0/0 = 0
+1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+1:0/0/custom_data_0 = "steel"
+2:0/0 = 0
+2:0/0/physics_layer_1/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
+2:0/0/custom_data_0 = "water"
+3:0/0 = 0
+3:0/0/custom_data_0 = "tree"
+
+[sub_resource type="TileSet" id="TileSet_jpyye"]
+physics_layer_0/collision_layer = 1
+physics_layer_1/collision_layer = 2
+custom_data_layer_0/name = "type"
+custom_data_layer_0/type = 4
+sources/0 = SubResource("TileSetAtlasSource_h2yge")
+
+[node name="main" type="Node2D" unique_id=334617705]
+
+[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=135420079]
+tile_set = SubResource("TileSet_jpyye")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=998811223]
+position = Vector2(256, 256)
+zoom = Vector2(1.5625, 1.5625)
+
+[node name="EagleBase" parent="." unique_id=211150625 instance=ExtResource("4_base")]
+position = Vector2(248, 456)
+
+[node name="playertank" parent="." unique_id=236830734 instance=ExtResource("1_ig7tw")]
+position = Vector2(200, 456)
+
+[node name="playertank2" parent="." unique_id=1623289333 instance=ExtResource("1_ig7tw")]
+position = Vector2(296, 456)
+PlayerId = 2
+Role = 1
+
+[node name="WaveManager" type="Node" parent="." unique_id=2099307166]
+script = ExtResource("5_wave")
+EnemyScene = ExtResource("3_h2yge")
+MiniBossScene = ExtResource("6_mini")
+FinalBossScene = ExtResource("7_final")

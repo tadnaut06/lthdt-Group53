@@ -1,0 +1,278 @@
+using System;
+using System.Collections.Generic;
+using BattleTank.Core.AI;
+using BattleTank.Core.Interfaces;
+using BattleTank.Core.Models;
+using Godot;
+
+public partial class EnemyTank : CharacterBody2D
+{
+	[Signal] public delegate void EnemyDiedEventHandler();
+
+	[Export] public float Speed = 35f;
+	[Export] public int Hp = 4;
+	[Export] public PackedScene BulletScene;
+
+	public EnemyAIType AiType { get; private set; } = EnemyAIType.PlayerChaser;
+	public IAIStrategy Strategy { get; private set; }
+	public int MaxHp { get; private set; }
+
+	private static readonly Vector2[] Dirs =
+	{
+		Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right
+	};
+
+	private readonly RandomNumberGenerator _rng = new();
+	private Vector2 _dir = Vector2.Down;
+	private double _changeTimer;
+	private double _shootTimer;
+	private double _stuckTimer;
+	private Vector2 _lastPos;
+	private Sprite2D _sprite;
+	private TileMapLayer _tileMap;
+	private float _targetAlpha = 1f;
+
+	public override void _Ready()
+	{
+		AddToGroup("enemies");
+		CollisionMask |= 2; // Chặn đi qua sông (layer 2), nhưng đạn (mask 1) vẫn bay qua được
+		MaxHp = Hp;
+		_rng.Randomize();
+		_sprite = GetNodeOrNull<Sprite2D>("Sprite2D");
+		_tileMap = GetTree().GetFirstNodeInGroup("tile_map") is TileMapLayer layer
+			? layer
+			: GetParent().GetNodeOrNull<TileMapLayer>("TileMapLayer");
+		_lastPos = GlobalPosition;
+		if (Strategy == null)
+		{
+			SetAiType((EnemyAIType)_rng.RandiRange(0, 2));
+		}
+		PickDirection(avoidCurrent: false);
+		_shootTimer = _rng.RandfRange(0.9f, 2.0f);
+		QueueRedraw();
+	}
+
+	public void SetAiType(EnemyAIType aiType)
+	{
+		AiType = aiType;
+		Strategy = EnemyAIFactory.Create(aiType);
+	}
+
+	public override void _PhysicsProcess(double delta)
+	{
+		Velocity = _dir * Speed;
+		MoveAndSlide();
+
+		_floatAlphaFromBush(delta);
+
+		// Phát hiện kẹt góc hoặc va chạm tường
+		_stuckTimer += delta;
+		bool collided = GetSlideCollisionCount() > 0;
+		bool stuck = false;
+		if (_stuckTimer >= 0.35)
+		{
+			stuck = GlobalPosition.DistanceTo(_lastPos) < 2.0f;
+			_lastPos = GlobalPosition;
+			_stuckTimer = 0;
+		}
+
+		_changeTimer -= delta;
+		if (collided || stuck)
+		{
+			// Nếu phía trước có gạch chắn đường, bắn để phá gạch
+			if (collided && IsBrickAhead() && _shootTimer > 0.25)
+				_shootTimer = 0.05;
+			PickDirection(avoidCurrent: true);
+		}
+		else if (_changeTimer <= 0)
+		{
+			PickDirection(avoidCurrent: false);
+		}
+
+		_shootTimer -= delta;
+		if (_shootTimer <= 0)
+		{
+			Shoot();
+			_shootTimer = HasTargetInLineOfSight()
+				? _rng.RandfRange(0.75f, 1.35f)
+				: _rng.RandfRange(1.4f, 2.6f);
+		}
+		else if (_shootTimer > 0.35 && HasTargetInLineOfSight())
+		{
+			_shootTimer = 0.25;
+		}
+	}
+
+	private void PickDirection(bool avoidCurrent)
+	{
+		bool[] clearDirs = new bool[Dirs.Length];
+		for (int i = 0; i < Dirs.Length; i++)
+		{
+			bool blocked = (avoidCurrent && Dirs[i] == _dir) || TestMove(GlobalTransform, Dirs[i] * 6f);
+			clearDirs[i] = !blocked;
+		}
+
+		Vec2? playerPos = FindNearestAlivePlayerPos();
+		Vec2 basePos = GetTree().GetFirstNodeInGroup("base") is Node2D eagle
+			? new Vec2(eagle.GlobalPosition.X, eagle.GlobalPosition.Y)
+			: new Vec2(248f, 456f);
+
+		Vec2 selfPos = new(GlobalPosition.X, GlobalPosition.Y);
+		Vec2 current = new(_dir.X, _dir.Y);
+		Vec2 chosen = Strategy.ChooseDirection(selfPos, current, playerPos, basePos, clearDirs, _rng.RandfRange(-1.1f, 1.1f));
+
+		_dir = new Vector2(chosen.X, chosen.Y);
+		if (_sprite != null)
+			_sprite.Rotation = _dir.Angle() + Mathf.Pi / 2;
+		_changeTimer = _rng.RandfRange(1.2f, 2.8f);
+	}
+
+	private Vec2? FindNearestAlivePlayerPos()
+	{
+		PlayerTank nearestPlayer = null;
+		float bestDist = float.MaxValue;
+
+		foreach (Node node in GetTree().GetNodesInGroup("players"))
+		{
+			if (node is not PlayerTank player || player.IsDead || player.IsDowned) continue;
+			float d = GlobalPosition.DistanceTo(player.GlobalPosition);
+			if (d < bestDist)
+			{
+				bestDist = d;
+				nearestPlayer = player;
+			}
+		}
+
+		return nearestPlayer != null
+			? new Vec2(nearestPlayer.GlobalPosition.X, nearestPlayer.GlobalPosition.Y)
+			: null;
+	}
+
+	private bool HasTargetInLineOfSight()
+	{
+		const float alignTolerance = 14f;
+
+		foreach (Node node in GetTree().GetNodesInGroup("players"))
+		{
+			if (node is not PlayerTank player || player.IsDead || player.IsDowned) continue;
+			if (IsAlignedAhead(player.GlobalPosition, alignTolerance)) return true;
+		}
+
+		if (GetTree().GetFirstNodeInGroup("base") is Node2D eagle &&
+			IsAlignedAhead(eagle.GlobalPosition, alignTolerance))
+		{
+			return true;
+		}
+
+		return false;
+	}
+
+	private bool IsAlignedAhead(Vector2 targetPos, float tolerance)
+	{
+		Vector2 diff = targetPos - GlobalPosition;
+		float forward = diff.Dot(_dir);
+		if (forward <= 8f || forward > 260f) return false;
+
+		float lateral = Mathf.Abs(diff.X * _dir.Y - diff.Y * _dir.X);
+		return lateral <= tolerance;
+	}
+
+	private bool IsBrickAhead()
+	{
+		if (_tileMap == null) return false;
+		Vector2 checkPos = GlobalPosition + _dir * 12f;
+		Vector2I cell = _tileMap.LocalToMap(_tileMap.ToLocal(checkPos));
+		TileData data = _tileMap.GetCellTileData(cell);
+		return data != null && data.GetCustomData("type").AsString() == "brick";
+	}
+
+	private void Shoot()
+	{
+		if (BulletScene == null) return;
+
+		var bullet = BulletScene.Instantiate<Bullet>();
+		bullet.Direction = _dir;
+		bullet.FromPlayer = false;
+		GetParent().AddChild(bullet);
+		bullet.GlobalPosition = GlobalPosition + _dir * 8f;
+	}
+
+	private float MinDistanceToTree()
+	{
+		if (_tileMap == null) return float.MaxValue;
+
+		var cells = _tileMap.GetUsedCells();
+		if (cells.Count == 0) return float.MaxValue;
+
+		float best = float.MaxValue;
+		foreach (var cell in cells)
+		{
+			var source = _tileMap.GetCellTileData(cell);
+			if (source == null) continue;
+			var type = source.GetCustomData("type").AsString();
+			if (type != "tree") continue;
+
+			var worldPos = _tileMap.MapToLocal(cell) + new Vector2(8, 8);
+			float d = GlobalPosition.DistanceTo(worldPos);
+			if (d < best) best = d;
+		}
+		return best;
+	}
+
+	private void _floatAlphaFromBush(double delta)
+	{
+		if (_sprite == null) return;
+
+		float minDist;
+		try { minDist = MinDistanceToTree(); }
+		catch { minDist = float.MaxValue; }
+
+		float target = (minDist < 24f) ? 0.35f : 1f;
+		if (Math.Abs(target - _targetAlpha) > 0.05f)
+			_targetAlpha = target;
+
+		float current = _sprite.Modulate.A;
+		if (Math.Abs(current - _targetAlpha) > 1e-5f)
+			_sprite.Modulate = new Color(_sprite.Modulate.R, _sprite.Modulate.G,
+				_sprite.Modulate.B, Mathf.MoveToward(current, _targetAlpha, (float)delta * 6f));
+	}
+
+	public void TakeDamage(int damage, PlayerTank attacker = null)
+	{
+		if (Hp <= 0) return;
+
+		Hp -= damage;
+		(GetTree().GetFirstNodeInGroup("audio_manager") as AudioManager)?.PlayHit();
+		QueueRedraw();
+		if (Hp <= 0)
+		{
+			attacker?.AddRage(25);
+			Die();
+		}
+		else if (_sprite != null)
+		{
+			_sprite.Modulate = Colors.White;
+			var tween = CreateTween();
+			tween.TweenProperty(_sprite, "modulate", new Color(0.99f, 0.03f, 0.01f), 0.15);
+		}
+	}
+
+	public override void _Draw()
+	{
+		if (Hp <= 0 || MaxHp <= 0) return;
+
+		float barWidth = 14f;
+		float barHeight = 2f;
+		Vector2 barPos = new(-barWidth / 2f, -11f);
+
+		DrawRect(new Rect2(barPos - new Vector2(0.5f, 0.5f), new Vector2(barWidth + 1f, barHeight + 1f)), Colors.Black);
+		float ratio = (float)Hp / MaxHp;
+		DrawRect(new Rect2(barPos, new Vector2(barWidth * ratio, barHeight)), Colors.OrangeRed);
+	}
+
+	public void Die()
+	{
+		EmitSignal(SignalName.EnemyDied);
+		QueueFree();
+	}
+}

@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://IronCrab.cs" id="1_crab"]
+[ext_resource type="PackedScene" path="res://bullet.tscn" id="2_bullet"]
+[ext_resource type="PackedScene" path="res://enemytank.tscn" id="3_minion"]
+[ext_resource type="Texture2D" path="res://tank_enemy.png" id="4_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_crab"]
+size = Vector2(26, 26)
+
+[node name="IronCrab" type="CharacterBody2D"]
+script = ExtResource("1_crab")
+BossName = "IRON CRAB"
+MaxHp = 60
+BulletScene = ExtResource("2_bullet")
+MinionScene = ExtResource("3_minion")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+scale = Vector2(1.6, 1.6)
+modulate = Color(0.9, 0.55, 0.15, 1)
+texture = ExtResource("4_tex")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_crab")

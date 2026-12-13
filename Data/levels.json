@@ -1,0 +1,12 @@
+[
+  { "wave": 1, "arenaName": "ĐỒNG BẰNG KHAI MẠC", "arenaIndex": 1, "coopEnemyCount": 8, "singleEnemyCount": 5, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.25 },
+  { "wave": 2, "arenaName": "ĐỒNG BẰNG KHAI MẠC", "arenaIndex": 1, "coopEnemyCount": 10, "singleEnemyCount": 6, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.20 },
+  { "wave": 3, "arenaName": "MÊ CUNG GẠCH", "arenaIndex": 2, "coopEnemyCount": 12, "singleEnemyCount": 8, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.15 },
+  { "wave": 4, "arenaName": "MÊ CUNG GẠCH", "arenaIndex": 2, "coopEnemyCount": 14, "singleEnemyCount": 9, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.10 },
+  { "wave": 5, "arenaName": "ĐẤU TRƯỜNG MINI BOSS", "arenaIndex": 3, "coopEnemyCount": 4, "singleEnemyCount": 2, "isBossWave": true, "isFinalBoss": false, "spawnInterval": 1.40 },
+  { "wave": 6, "arenaName": "RỪNG VÀ SÔNG", "arenaIndex": 4, "coopEnemyCount": 18, "singleEnemyCount": 12, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.10 },
+  { "wave": 7, "arenaName": "RỪNG VÀ SÔNG", "arenaIndex": 4, "coopEnemyCount": 20, "singleEnemyCount": 13, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.05 },
+  { "wave": 8, "arenaName": "PHÁO ĐÀI THÉP", "arenaIndex": 5, "coopEnemyCount": 22, "singleEnemyCount": 14, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.00 },
+  { "wave": 9, "arenaName": "PHÁO ĐÀI THÉP", "arenaIndex": 5, "coopEnemyCount": 24, "singleEnemyCount": 16, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 0.95 },
+  { "wave": 10, "arenaName": "ĐẤU TRƯỜNG FINAL BOSS", "arenaIndex": 6, "coopEnemyCount": 5, "singleEnemyCount": 3, "isBossWave": true, "isFinalBoss": true, "spawnInterval": 1.35 }
+]

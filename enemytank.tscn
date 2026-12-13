@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://cwqah5p5hxi8s"]
+
+[ext_resource type="Script" uid="uid://c4e71f6kkimun" path="res://EnemyTank.cs" id="1_anctx"]
+[ext_resource type="PackedScene" uid="uid://cdbgqf0diastt" path="res://bullet.tscn" id="2_ymxya"]
+[ext_resource type="Texture2D" uid="uid://bamy8kuetbin" path="res://tank_enemy.png" id="3_anctx"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_jpyye"]
+size = Vector2(14, 14)
+
+[node name="enemytank" type="CharacterBody2D" unique_id=1962237201]
+script = ExtResource("1_anctx")
+Speed = 35.0
+BulletScene = ExtResource("2_ymxya")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=263078501]
+modulate = Color(0.99607843, 0.02745098, 0.007843138, 1)
+texture = ExtResource("3_anctx")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=483859393]
+shape = SubResource("RectangleShape2D_jpyye")

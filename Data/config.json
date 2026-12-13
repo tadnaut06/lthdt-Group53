@@ -1,0 +1,30 @@
+{
+  "sniper": {
+    "maxHp": 3,
+    "speed": 95.0,
+    "shootCooldown": 0.42,
+    "bulletDamage": 4,
+    "bulletSpeed": 480.0,
+    "skillDuration": 3.0
+  },
+  "tanker": {
+    "maxHp": 5,
+    "speed": 78.0,
+    "shootCooldown": 0.55,
+    "bulletDamage": 1,
+    "bulletSpeed": 320.0,
+    "skillDuration": 5.0
+  },
+  "baseMaxHp": 10,
+  "enemyBaseHp": 4,
+  "enemyBaseSpeed": 38.0,
+  "enemyWaveSpeedStep": 2.5,
+  "enemyWaveSpeedCap": 27.0,
+  "miniBossHp": 60,
+  "miniBossSpeed": 42.0,
+  "finalBossHp": 160,
+  "finalBossSpeed": 60.0,
+  "killEnemyScore": 100,
+  "killBossScore": 1000,
+  "waveClearScore": 250
+}

@@ -1,0 +1,28 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+export_presets.cfg~
+
+# .NET / C# build outputs
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+.vs/
+.vscode/
+
+# Exported builds & release archives (upload .zip to GitHub Releases instead)
+Build/
+Release/
+BattleTank_DefendEagleBase_Win64/
+*.zip
+*.exe
+*.pck
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.log
