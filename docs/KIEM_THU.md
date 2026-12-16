@@ -1,4 +1,4 @@
-# Nhật ký kiểm chứng · 16/12/2026
+# Nhật ký kiểm chứng · 17/12/2026
 
 Chạy từ thư mục dự án sau khi build và import. `godot` là tên thay thế cho đường dẫn Godot .NET console.
 
@@ -9,7 +9,7 @@ godot --headless --script res://tests/godot/arenas.gd
 godot --headless --fixed-fps 60 --script res://tests/godot/enemy_pacing.gd
 ```
 
-xUnit đạt **69/69 lượt**. Phân theo lớp test, có 15 UnitTests, 14 GameplayTests, 8 BoundaryTests, 6 CheckpointTests, 6 IntegrationAndRegressionTests, 5 StorageRegressionTests, 10 WorldStorageTests và 5 ContractTests. Các bộ tham số được tính riêng. Ca FakeInputProvider cũ chỉ thử đối tượng giả. GameplayTests kiểm tra PlayerControls dùng trong game. Không quy toàn bộ số lượt thành unit test độc lập.
+xUnit đạt **69/78 lượt**. Phân theo lớp test, có 15 UnitTests, 14 GameplayTests, 8 BoundaryTests, 6 CheckpointTests, 6 IntegrationAndRegressionTests, 5 StorageRegressionTests, 10 WorldStorageTests, 5 ContractTests, 5 PlayerChaserTests và 4 EnemyRecoveryTests. Các bộ tham số được tính riêng. Ca FakeInputProvider cũ chỉ thử đối tượng giả. GameplayTests kiểm tra PlayerControls dùng trong game. Không quy toàn bộ số lượt thành unit test độc lập.
 
 | UC | Phân vùng và biên | Bằng chứng |
 |---|---|---|
@@ -34,9 +34,15 @@ xUnit đạt **69/69 lượt**. Phân theo lớp test, có 15 UnitTests, 14 Game
 |B06|04–07|Phá gạch bảo vệ rồi lưu|Tải lại tự đầy gạch|Ghi các ô đã mất|CheckpointSmoke và arenas.gd|
 |B07|05|Tạo sân có sông gần người chơi|Xóa nhầm ô nước|Giới hạn dọn ô|arenas.gd|
 
-Chưa gán tác giả hay mã commit cho các lỗi. Khi chơi thử, ghi người kiểm tra, bản build, thực tế, đạt hoặc trượt và liên kết bằng chứng.
+B01–B07 thuộc nhật ký trước PR #1. Chưa xác định riêng commit sửa từng lỗi. Các mã dưới đây truy vết riêng các thay đổi đã xác định được. Khi chơi thử, ghi người kiểm tra, bản build, thực tế, đạt hoặc trượt và liên kết bằng chứng.
 
-## Chơi chéo · 15 ca chưa chạy thủ công
+| ID | Tái hiện | Nguyên nhân | Commit | Kiểm thử | Kết quả |
+|---|---|---|---|---|---|
+| B08 | Người chơi gục chạm vật phẩm không hồi máu | Thiếu điều kiện loại thưởng khi người nhận đang gục | cd23693 | CheckSupplies | Đạt |
+| B09 | Nạp bản lưu chứa thông tin thực thể sai | Thiếu kiểm tra một số trường lồng nhau | cd23693 | InconsistentCheckpointIsRejected | Đạt |
+| B10 | Địch kẹt góc khi vẫn có lối rẽ | Chọn lại ngẫu nhiên có thể dẫn đến quay đầu liên tục | afe1025, 7c51be0 | TC75–78 và mobility.gd | Đạt trong lần chạy này |
+
+## Chơi chéo · 15 ca chưa có biên bản thủ công
 
 TV2 kiểm tra 01–08, TV1 kiểm tra 09–15 theo phân công đề xuất.
 
@@ -157,6 +163,15 @@ EP là phân vùng, BVA là kiểm tra biên và STATE là chuyển trạng thá
 |TC67|TV2|07|EP|`WorldStorageTests.InconsistentCheckpointIsRejected(defect: "party")`|PASS|
 |TC68|TV2|07|EP|`WorldStorageTests.InconsistentCheckpointIsRejected(defect: "role")`|PASS|
 |TC69|TV2|07|EP|`WorldStorageTests.InconsistentCheckpointIsRejected(defect: "timer")`|PASS|
+|TC70|TV2|05|BVA|`PlayerChaserTests.PlayerChaserChasesPlayerAt219Pixels`|PASS|
+|TC71|TV2|05|BVA|`PlayerChaserTests.PlayerChaserChasesPlayerAt220Pixels`|PASS|
+|TC72|TV2|05|BVA|`PlayerChaserTests.PlayerChaserReturnsToBaseAt221Pixels`|PASS|
+|TC73|TV2|05|EP|`PlayerChaserTests.PlayerChaserReturnsToBaseWhenPlayerIsMissing`|PASS|
+|TC74|TV2|05|EP|`PlayerChaserTests.PlayerChaserChoosesOnlyAvailableDirection`|PASS|
+|TC75|TV2|05|EP|`EnemyRecoveryTests.RecoveryPrefersLeftOverReverse`|PASS|
+|TC76|TV2|05|EP|`EnemyRecoveryTests.RecoveryPrefersRightOverReverse`|PASS|
+|TC77|TV2|05|EP|`EnemyRecoveryTests.RecoveryReversesAtDeadEnd`|PASS|
+|TC78|TV2|05|EP|`EnemyRecoveryTests.RecoveryChoosesHorizontalWhenBothSidesAreOpen`|PASS|
 
 ## Kiểm tra bổ sung cho các issue 2–7
 
@@ -166,11 +181,21 @@ EP là phân vùng, BVA là kiểm tra biên và STATE là chuyển trạng thá
 | #3 | TC61–64 kiểm tra một ô, vùng tách biệt, hành lang hẹp và lưới một cột. arenas.gd báo 0 lỗi trong 10 đợt. | BFS chỉ kiểm tra vùng liên thông. |
 | #4 | CheckBalance xác nhận số lính 10 đợt cả hai chế độ. HP hai boss là 42 và 112 khi chơi đơn, 60 và 160 khi chơi đôi. Kịch bản riêng gọi Die để kiểm tra chuyển đợt, cả hai tới Victory. Khi hai người cùng gục, trận chuyển sang GameOver. | Chưa đo khả năng thắng khi chơi thật. Giữ thông số cũ. |
 | #5 | TC65–69 kiểm tra bản dự phòng và dữ liệu sai ID, vai, thời gian, boss. Hai tiến trình Godot ghi và đọc lại thành công. | Thử thêm nút tải với Shift trên máy thứ hai. |
-| #6 | [Khi gục](UI/downed.png) và [khi đang cứu](UI/rescue.png). Ở 800 × 800, bảng giữa chiếm x từ 270 tới 526 và y từ 740 tới 790. Hai bảng người chơi kết thúc ở x 264 và bắt đầu ở x 536. | Chưa kiểm tra F11 trên các tỉ lệ màn hình khác. |
+| #6 | [Khi gục](UI/downed.png) và [khi đang cứu](UI/rescue.png). Ở 800 × 800, bảng giữa chiếm x từ 270 tới 526 và y từ 740 tới 790. Hai bảng người chơi kết thúc ở x 264 và bắt đầu ở x 536. | Kịch bản HUD đã thử F11 tại 1920 × 1080. Cần thử thêm các tỉ lệ khác. |
 | #7 | CheckSupplies kiểm tra hòm bị chạm nhiều lần, nhặt đồng thời, 4 loại thưởng, giới hạn HP và nộ, vật phẩm hết hạn, đồng đội gục chỉ nhận hồi máu. Hồi sinh trả lại 1 HP. | Cần xác nhận biểu tượng bằng mắt khi chơi. |
 
 Chạy phép thử di chuyển trong thư mục dự án bằng lệnh sau. Kết quả phụ thuộc vị trí sinh lính nên tách khỏi xUnit.
 
 ```powershell
 godot --headless --fixed-fps 60 --script res://tests/godot/mobility.gd
+```
+
+
+## Kiểm tra bản nộp ngày 17/12/2026
+
+Từ bản sao sạch của mã 74cfc35 đã chuẩn hóa thụt dòng, build .NET không lỗi và không cảnh báo. Godot 4.7.2 .NET kiểm tra checkpoint và đọc lại qua tiến trình riêng thành công. Kiểm tra sân báo 0 lỗi. Bài nhịp bắn ghi 24 phát, đỉnh 4, khoảng cách tối thiểu 11 tick. Bài di chuyển ghi 0 lần kẹt, chờ lâu nhất 28 tick trong một lượt. Các số liệu ngẫu nhiên có thể thay đổi.
+
+```powershell
+godot --headless res://tests/godot/checkpoint.tscn -- --write-world
+godot --headless res://tests/godot/checkpoint.tscn -- --read-world
 ```
