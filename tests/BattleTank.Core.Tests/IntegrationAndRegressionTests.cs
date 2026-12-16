@@ -126,10 +126,18 @@ namespace BattleTank.Core.Tests
 			Assert.True(engine.EvaluateVictory(enemiesRemainingToSpawn: 0, activeEnemies: 0));
 			Assert.Equal(CoreGameState.Victory, engine.State);
 			Assert.Equal(1100, engine.Score);
+			int lateEvents = 0;
+			engine.StateChanged += _ => lateEvents++;
+			Assert.False(engine.EvaluateDefeat(true, new[] { false }));
+			Assert.False(engine.EvaluateVictory(0, 0));
+			Assert.Equal(CoreGameState.Victory, engine.State);
+			Assert.Equal(0, lateEvents);
 
 			engine.StartMatch();
-			engine.BeginWave(2);
+			engine.BeginWave(10);
 			Assert.True(engine.EvaluateDefeat(baseDestroyed: true, new[] { true, true }));
+			Assert.False(engine.EvaluateVictory(0, 0));
+			Assert.False(engine.EvaluateDefeat(true, new[] { true, true }));
 			Assert.Equal(CoreGameState.GameOver, engine.State);
 		}
 

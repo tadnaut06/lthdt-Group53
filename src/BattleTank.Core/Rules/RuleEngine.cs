@@ -89,6 +89,8 @@ namespace BattleTank.Core.Rules
 
 		public bool EvaluateDefeat(bool baseDestroyed, IReadOnlyList<bool> playerAliveFlags)
 		{
+			// Late callbacks must not replace a result already shown to the players.
+			if (State is CoreGameState.GameOver or CoreGameState.Victory) return false;
 			if (baseDestroyed)
 			{
 				TransitionTo(CoreGameState.GameOver);
@@ -119,6 +121,7 @@ namespace BattleTank.Core.Rules
 
 		public bool EvaluateVictory(int enemiesRemainingToSpawn, int activeEnemies)
 		{
+			if (State is CoreGameState.GameOver or CoreGameState.Victory) return false;
 			if (CurrentWave >= MaxWaves && enemiesRemainingToSpawn <= 0 && activeEnemies <= 0)
 			{
 				TransitionTo(CoreGameState.Victory);

@@ -543,8 +543,8 @@ public partial class WaveManager : Node
 
 	private void OnBaseDestroyed()
 	{
-		_ruleEngine.EvaluateDefeat(true, Array.Empty<bool>());
-		TriggerGameOver("ĐẠI BÀNG ĐÃ BỊ BẮN HẠ!");
+		if (_ruleEngine.EvaluateDefeat(true, Array.Empty<bool>()))
+			TriggerGameOver("ĐẠI BÀNG ĐÃ BỊ BẮN HẠ!");
 	}
 
 	private void TriggerGameOver(string reason)
