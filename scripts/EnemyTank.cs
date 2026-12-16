@@ -164,13 +164,13 @@ public partial class EnemyTank : CharacterBody2D, IEnemyTarget
 		Vec2 current = new(_dir.X, _dir.Y);
 		Vec2 chosen = Strategy.ChooseDirection(selfPos, current, playerPos, basePos, _clearDirs, _rng.RandfRange(-1.1f, 1.1f));
 		if (recovering)
-{
-    chosen = EnemyRecovery.ChooseDirection(
-        current,
-        chosen,
-        _clearDirs,
-        _rng.RandiRange);
-}
+		{
+			chosen = EnemyRecovery.ChooseDirection(
+				current,
+				chosen,
+				_clearDirs,
+				_rng.RandiRange);
+		}
 
 		_dir = new Vector2(chosen.X, chosen.Y);
 		if (_sprite != null)
