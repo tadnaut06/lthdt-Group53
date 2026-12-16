@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://c2it0cmv0nsl8" path="res://scripts/PlayerTank.cs" id="1_oa3n8"]
 [ext_resource type="PackedScene" uid="uid://cdbgqf0diastt" path="res://scenes/bullet.tscn" id="2_kox24"]
-[ext_resource type="Texture2D" uid="uid://3qrwyxtctkw4" path="res://assets/tank_player.png" id="3_qmgpy"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jpyye"]
 size = Vector2(14, 14)
@@ -12,8 +11,7 @@ script = ExtResource("1_oa3n8")
 Speed = 90.0
 BulletScene = ExtResource("2_kox24")
 
-[node name="Sprite2D" type="Sprite2D" parent="." unique_id=320357593]
-texture = ExtResource("3_qmgpy")
+[node name="Sprite2D" type="Node2D" parent="." unique_id=320357593]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=853837646]
 shape = SubResource("RectangleShape2D_jpyye")

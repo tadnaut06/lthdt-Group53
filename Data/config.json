@@ -21,7 +21,7 @@
   "enemyWaveSpeedStep": 2.5,
   "enemyWaveSpeedCap": 27.0,
   "miniBossHp": 60,
-  "miniBossSpeed": 42.0,
+  "miniBossSpeed": 47.0,
   "finalBossHp": 160,
   "finalBossSpeed": 60.0,
   "killEnemyScore": 100,

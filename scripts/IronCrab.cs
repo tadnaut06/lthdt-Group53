@@ -9,11 +9,11 @@ using Godot;
 ///   - Hai hông: sát thương thường.
 ///   - Lưng: sát thương x3 (RearMultiplier) => vòng ra sau luôn là cách nhanh nhất.
 /// Đạn bay cùng chiều Facing nghĩa là trúng lưng; ngược chiều là trúng giáp trước.
-/// Mất 50% HP: nổi giận, bắn loạt dài hơn, nhanh hơn và gọi 2 lính nhỏ.
+/// Còn 50% HP: nổi giận, đổi hướng nhanh hơn và gọi 1 lính nhỏ.
 /// </summary>
 public partial class IronCrab : BossTank
 {
-	[Export] public float MoveSpeed = 42f;
+	[Export] public float MoveSpeed = 47f;
 	[Export] public int ChipDamage = 1;
 	[Export] public int RearMultiplier = 3;
 	[Export] public PackedScene MinionScene;
@@ -28,8 +28,38 @@ public partial class IronCrab : BossTank
 	private int _volleyLeft;
 	private bool _enraged;
 
+	internal override void ConfigureSpeed(float speed) => MoveSpeed = speed;
+
+	internal override void CaptureBehaviour(BattleTank.Core.Models.SavedBossDTO d)
+	{
+		d.RandomState = Rng.State;
+		d.Shoot = _shootTimer;
+		d.Turn = _turnTimer;
+		d.Burst = _volleyGap;
+		d.Left = _volleyLeft;
+		d.Enraged = _enraged;
+		d.DirX = _moveDir.X;
+		d.DirY = _moveDir.Y;
+		d.FacingX = Facing.X;
+		d.FacingY = Facing.Y;
+	}
+
+	internal override void RestoreBehaviour(BattleTank.Core.Models.SavedBossDTO d)
+	{
+		Rng.State = d.RandomState;
+		_shootTimer = d.Shoot;
+		_turnTimer = d.Turn;
+		_volleyGap = d.Burst;
+		_volleyLeft = d.Left;
+		_enraged = d.Enraged;
+		_moveDir = new Vector2(d.DirX, d.DirY);
+		Facing = new Vector2(d.FacingX, d.FacingY);
+		FaceTowards(Facing);
+	}
+
 	protected override void BossReady()
 	{
+		_enraged = CurrentHp <= MaxHp / 2;
 		FaceTowards(Vector2.Down);
 		_moveDir = Vector2.Down;
 	}
@@ -54,7 +84,7 @@ public partial class IronCrab : BossTank
 		{
 			FaceTowardsPlayerOrBase();
 			_moveDir = Facing;
-			_turnTimer = Rng.RandfRange(3.0f, 4.2f);
+			_turnTimer = _enraged ? Rng.RandfRange(1.9f, 2.6f) : Rng.RandfRange(2.5f, 3.4f);
 		}
 
 		Velocity = _moveDir * MoveSpeed * (_enraged ? 1.3f : 1.0f);
@@ -75,7 +105,7 @@ public partial class IronCrab : BossTank
 
 	public override void TakeDamage(int damage, Vector2 hitDirection, PlayerTank attacker = null)
 	{
-		if (IsDefeated) return;
+		if (IsDefeated || damage <= 0) return;
 
 		// dot > 0: đạn bay cùng chiều Facing => trúng lưng (điểm yếu, x3)
 		// dot < 0: trúng mặt giáp trước => chỉ còn ChipDamage
@@ -99,6 +129,7 @@ public partial class IronCrab : BossTank
 	private void Enrage()
 	{
 		_enraged = true;
+		_turnTimer = Mathf.Min((float)_turnTimer, 1.2f);
 		GD.Print("IRON CRAB NỔI GIẬN: gọi viện binh, bắn nhanh hơn!");
 
 		for (int i = 0; i < MinionsOnEnrage; i++)

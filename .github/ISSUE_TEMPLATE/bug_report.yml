@@ -1,0 +1,23 @@
+name: Báo lỗi
+description: Ghi đủ thông tin để người còn lại tái hiện lỗi
+title: "[Lỗi] "
+body:
+  - type: textarea
+    id: setup
+    attributes:
+      label: Phiên bản, chế độ, vai và đợt
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Các bước tái hiện
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Kết quả mong đợi và thực tế
+      description: Đính kèm ảnh hoặc log nếu có.
+    validations:
+      required: true

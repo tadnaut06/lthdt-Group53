@@ -1,14 +1,10 @@
 using System;
 using Godot;
+using BattleTank.Core.Models;
+using BattleTank.Core.Entities;
 
 public partial class PlayerTank : CharacterBody2D
 {
-	public enum TankRole
-	{
-		Sniper,
-		Tanker
-	}
-
 	[Signal] public delegate void PlayerDownedEventHandler(int playerId);
 	[Signal] public delegate void PlayerRevivedEventHandler(int playerId);
 	[Signal] public delegate void PlayerDiedEventHandler(int playerId);
@@ -38,11 +34,15 @@ public partial class PlayerTank : CharacterBody2D
 
 	private Vector2 _facing = Vector2.Up;
 	private Vector2 _currentDir = Vector2.Zero;
+	private KeyboardInput _keyboard;
+	private BattleTank.Core.Rules.PlayerControls _controls;
 	private double _cooldown = 0;
 	private float _skillTimer = 0f;
+	public float SkillRemaining => _skillTimer;
 	private double _beamTickTimer = 0;
 	private float _overdriveTimer = 0f;
-	private Sprite2D _sprite;
+	public float OverdriveRemaining => _overdriveTimer;
+	private Node2D _sprite;
 	private Color _playerColor;
 	private TileMapLayer _tileMap;
 	private float _targetAlpha = 1f;
@@ -60,24 +60,28 @@ public partial class PlayerTank : CharacterBody2D
 		CollisionMask |= 2; // Chặn đi qua sông (layer 2), đạn vẫn bay qua được
 		ApplyRoleStats();
 		CurrentHp = MaxHp;
-		_sprite = GetNodeOrNull<Sprite2D>("Sprite2D");
+		_sprite = GetNode<Node2D>("Sprite2D");
 
 		SetupInputs();
 
 		_playerColor = PlayerId == 1 ? new Color(1.0f, 0.85f, 0.3f) : new Color(0.3f, 0.8f, 1.0f);
-		if (_sprite != null)
-		{
-			_sprite.Modulate = _playerColor;
-			_sprite.Rotation = _facing.Angle() + Mathf.Pi / 2;
-		}
+		_sprite.Draw += () => TankArt.Paint(_sprite, Role == TankRole.Sniper, new Vector2(-8, -8), 1f);
+		_sprite.Rotation = _facing.Angle() + Mathf.Pi / 2;
 
 		_tileMap = GetParent().GetNodeOrNull<TileMapLayer>("TileMapLayer");
 		EmitSignal(SignalName.PlayerHpChanged, PlayerId, CurrentHp, MaxHp);
 	}
 
-	public void SetRole(TankRole role)
+	private GameBalanceConfig _balance = new();
+	private RoleStatsConfig Stats => _balance.GetRoleStats(Role);
+
+	public void SetRole(TankRole role) => ConfigureRole(role, _balance);
+
+	public void ConfigureRole(TankRole role, GameBalanceConfig balance)
 	{
+		if (balance != null) _balance = balance;
 		Role = role;
+		_sprite?.QueueRedraw();
 		ApplyRoleStats();
 		CurrentHp = MaxHp;
 		EmitSignal(SignalName.PlayerHpChanged, PlayerId, CurrentHp, MaxHp);
@@ -96,26 +100,48 @@ public partial class PlayerTank : CharacterBody2D
 		QueueRedraw();
 	}
 
+	public SavedPlayerDTO CapturePlayer() => new()
+	{
+		PlayerId = PlayerId, Role = Role, Hp = CurrentHp, Rage = CurrentRage,
+		X = GlobalPosition.X, Y = GlobalPosition.Y, IsDead = IsDead,
+		Cooldown = Math.Max(0, _cooldown), BeamTick = Math.Max(0, _beamTickTimer),
+		SkillRemaining = IsSkillActive ? _skillTimer : 0, OverdriveRemaining = _overdriveTimer,
+		DownedRemaining = IsDowned ? CurrentDownedTimer : 0, ReviveProgress = ReviveProgress,
+		FacingX = _facing.X, FacingY = _facing.Y
+	};
+
+	public void RestorePlayer(SavedPlayerDTO saved)
+	{
+		RestoreFromSave(saved.Hp, saved.Rage, saved.IsDead, new Vector2(saved.X, saved.Y));
+		_cooldown = saved.Cooldown;
+		_beamTickTimer = saved.BeamTick;
+		_skillTimer = saved.SkillRemaining;
+		IsSkillActive = !IsDead && _skillTimer > 0;
+		_overdriveTimer = saved.OverdriveRemaining;
+		_facing = new Vector2(saved.FacingX, saved.FacingY).Normalized();
+		if (_facing == Vector2.Zero) _facing = Vector2.Up;
+		_sprite.Rotation = _facing.Angle() + Mathf.Pi / 2;
+		if (CurrentHp == 0 && !IsDead && !GameConfig.IsSinglePlayer)
+		{
+			EnterDownedState();
+			if (saved.DownedRemaining > 0) CurrentDownedTimer = saved.DownedRemaining;
+			ReviveProgress = saved.ReviveProgress;
+		}
+	}
+
 	private void ApplyRoleStats()
 	{
-		if (Role == TankRole.Sniper)
-		{
-			MaxHp = 3;
-			Speed = 95f;
-			ShootCooldown = 0.42;
-		}
-		else
-		{
-			MaxHp = 5;
-			Speed = 78f;
-			ShootCooldown = 0.55;
-		}
+		MaxHp = Stats.MaxHp;
+		Speed = Stats.Speed;
+		ShootCooldown = Stats.ShootCooldown;
 	}
 
 	private void SetupInputs()
 	{
 		_actionLeft = $"p{PlayerId}_left";
 		_actionRight = $"p{PlayerId}_right";
+		_keyboard = new KeyboardInput(PlayerId);
+		_controls = new BattleTank.Core.Rules.PlayerControls(_keyboard, PlayerId);
 		_actionUp = $"p{PlayerId}_up";
 		_actionDown = $"p{PlayerId}_down";
 		_actionShoot = $"p{PlayerId}_shoot";
@@ -179,7 +205,7 @@ public partial class PlayerTank : CharacterBody2D
 
 		ApplyBushFade(delta);
 
-		if (Input.IsActionJustPressed(_actionSkill) && IsSkillReady)
+		if (_controls.Activate(IsSkillReady))
 		{
 			ActivateSkill();
 		}
@@ -192,7 +218,7 @@ public partial class PlayerTank : CharacterBody2D
 		// Bắn đạn (Sniper đang bắn tia Goku thì tạm ngưng bắn đạn thường)
 		_cooldown -= delta;
 		bool canShootNormal = !(IsSkillActive && Role == TankRole.Sniper);
-		if (canShootNormal && Input.IsActionPressed(_actionShoot) && _cooldown <= 0)
+		if (canShootNormal && _controls.Shoot(_cooldown))
 		{
 			Shoot();
 			_cooldown = _overdriveTimer > 0f ? ShootCooldown * 0.6 : ShootCooldown;
@@ -243,7 +269,9 @@ public partial class PlayerTank : CharacterBody2D
 		if (IsSkillActive && Role == TankRole.Sniper)
 		{
 			const float turnSpeed = 5.5f; // rad/s (~315 độ/giây)
-			Vector2 aimDir = Input.GetVector(_actionLeft, _actionRight, _actionUp, _actionDown);
+			_keyboard.FreeAim = true;
+			var aim = _controls.Move();
+			Vector2 aimDir = new(aim.X, aim.Y);
 			if (aimDir != Vector2.Zero)
 			{
 				float currentAngle = _facing.Angle();
@@ -261,28 +289,9 @@ public partial class PlayerTank : CharacterBody2D
 			return;
 		}
 
-		// 1. Nhận hướng mới nhất vừa được nhấn (phản hồi tức thì, không bị kẹt trục)
-		if (Input.IsActionJustPressed(_actionUp)) _currentDir = Vector2.Up;
-		else if (Input.IsActionJustPressed(_actionDown)) _currentDir = Vector2.Down;
-		else if (Input.IsActionJustPressed(_actionLeft)) _currentDir = Vector2.Left;
-		else if (Input.IsActionJustPressed(_actionRight)) _currentDir = Vector2.Right;
-
-		// 2. Kiểm tra hướng hiện tại có còn được giữ không
-		bool isStillHeld = false;
-		if (_currentDir == Vector2.Up && Input.IsActionPressed(_actionUp)) isStillHeld = true;
-		else if (_currentDir == Vector2.Down && Input.IsActionPressed(_actionDown)) isStillHeld = true;
-		else if (_currentDir == Vector2.Left && Input.IsActionPressed(_actionLeft)) isStillHeld = true;
-		else if (_currentDir == Vector2.Right && Input.IsActionPressed(_actionRight)) isStillHeld = true;
-
-		// 3. Nếu hướng hiện tại bị nhả, chuyển sang hướng nào khác đang được giữ
-		if (!isStillHeld)
-		{
-			if (Input.IsActionPressed(_actionUp)) _currentDir = Vector2.Up;
-			else if (Input.IsActionPressed(_actionDown)) _currentDir = Vector2.Down;
-			else if (Input.IsActionPressed(_actionLeft)) _currentDir = Vector2.Left;
-			else if (Input.IsActionPressed(_actionRight)) _currentDir = Vector2.Right;
-			else _currentDir = Vector2.Zero;
-		}
+		_keyboard.FreeAim = false;
+		var movement = _controls.Move();
+		_currentDir = new Vector2(movement.X, movement.Y);
 
 		// 4. Cập nhật góc quay của SPRITE (không xoay CharacterBody2D để giữ thanh máu không bị lộn ngược)
 		if (_currentDir != Vector2.Zero)
@@ -308,14 +317,14 @@ public partial class PlayerTank : CharacterBody2D
 
 		if (Role == TankRole.Sniper)
 		{
-			SpawnPlayerBullet(_facing, 480f, 0f, 4, true, new Vector2(0.75f, 1.45f), new Color(0.55f, 0.95f, 1f));
+			SpawnPlayerBullet(_facing, Stats.BulletSpeed, 0f, Stats.BulletDamage, true, new Vector2(0.75f, 1.45f), new Color(0.55f, 0.95f, 1f));
 		}
 		else
 		{
 			float[] spread = { -0.18f, -0.06f, 0.06f, 0.18f };
 			foreach (float angle in spread)
 			{
-				SpawnPlayerBullet(_facing.Rotated(angle), 320f, 135f, 1, false, new Vector2(0.85f, 0.75f), new Color(1f, 0.7f, 0.25f));
+				SpawnPlayerBullet(_facing.Rotated(angle), Stats.BulletSpeed, 135f, Stats.BulletDamage, false, new Vector2(0.85f, 0.75f), new Color(1f, 0.7f, 0.25f));
 			}
 		}
 	}
@@ -365,7 +374,7 @@ public partial class PlayerTank : CharacterBody2D
 	{
 		CurrentRage = 0;
 		IsSkillActive = true;
-		_skillTimer = Role == TankRole.Sniper ? 3.0f : 5.0f;
+		_skillTimer = Stats.SkillDuration;
 		_beamTickTimer = 0;
 		GD.Print($"P{PlayerId} ({Role}) KÍCH HOẠT SKILL!");
 		QueueRedraw();
@@ -402,22 +411,12 @@ public partial class PlayerTank : CharacterBody2D
 		{
 			if (node is not Node2D target) continue;
 
-			Vector2 toTarget = target.GlobalPosition - origin;
-			float forward = toTarget.Dot(_facing);
-			if (forward < 0f || forward > beamLength) continue;
+			if (target is not IEnemyTarget enemy) continue;
+			float hitRadius = beamHalfWidth + enemy.HitRadius;
+			if (!CollisionDetector.IsHitByBeam(new Vec2(origin.X, origin.Y), new Vec2(_facing.X, _facing.Y),
+				new Vec2(target.GlobalPosition.X, target.GlobalPosition.Y), beamLength, hitRadius)) continue;
 
-			float perp = Mathf.Abs(toTarget.Cross(_facing));
-			float hitRadius = target is BossTank ? beamHalfWidth + 14f : beamHalfWidth + 6f;
-			if (perp > hitRadius) continue;
-
-			if (target is EnemyTank enemy)
-			{
-				enemy.TakeDamage(1, this);
-			}
-			else if (target is BossTank boss)
-			{
-				boss.TakeDamage(1, _facing, this);
-			}
+			enemy.TakeDamage(1, _facing, this);
 		}
 
 		foreach (Node node in GetTree().GetNodesInGroup("supply_crates"))
@@ -451,7 +450,7 @@ public partial class PlayerTank : CharacterBody2D
 		{
 			_sprite.Modulate = Colors.Red;
 			var tween = CreateTween();
-			tween.TweenProperty(_sprite, "modulate", _playerColor, 0.2);
+			tween.TweenProperty(_sprite, "modulate", Colors.White, 0.2);
 		}
 	}
 
@@ -518,7 +517,7 @@ public partial class PlayerTank : CharacterBody2D
 		ReviveProgress = 0f;
 
 		if (_sprite != null)
-			_sprite.Modulate = _playerColor;
+			_sprite.Modulate = Colors.White;
 
 		GD.Print($"P{PlayerId} ĐÃ ĐƯỢC HỒI SINH!");
 		EmitSignal(SignalName.PlayerRevived, PlayerId);
@@ -546,7 +545,7 @@ public partial class PlayerTank : CharacterBody2D
 
 		if (_sprite != null)
 		{
-			_sprite.Modulate = _playerColor;
+			_sprite.Modulate = Colors.White;
 		}
 
 		GD.Print($"P{PlayerId} ĐƯỢC HỒI SINH SANG WAVE MỚI VỚI 1 MÁU!");

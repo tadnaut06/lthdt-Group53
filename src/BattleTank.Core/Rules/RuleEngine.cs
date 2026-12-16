@@ -77,6 +77,7 @@ namespace BattleTank.Core.Rules
 		public void RecordWaveCleared()
 		{
 			AddScore(_balance.WaveClearScore);
+			if (CurrentWave < MaxWaves) TransitionTo(CoreGameState.Intermission);
 		}
 
 		public void AddScore(int delta)
@@ -142,13 +143,16 @@ namespace BattleTank.Core.Rules
 			return _balance.EnemyBaseSpeed + Math.Min(_balance.EnemyWaveSpeedCap, wave * _balance.EnemyWaveSpeedStep);
 		}
 
-		public void RestoreSnapshot(int wave, int score, int kills, int bosses)
+		public static float SpawnDelay(LevelConfig level, float fallback) =>
+			level?.SpawnInterval > 0 && float.IsFinite(level.SpawnInterval) ? level.SpawnInterval : fallback;
+
+		public void RestoreSnapshot(int wave, int score, int kills, int bosses, bool intermission = false)
 		{
-			CurrentWave = Math.Clamp(wave, 1, MaxWaves);
+			CurrentWave = Math.Clamp(wave, intermission ? 0 : 1, MaxWaves);
 			Score = Math.Max(0, score);
 			TotalKills = Math.Max(0, kills);
 			BossesDefeated = Math.Max(0, bosses);
-			TransitionTo(CoreGameState.WaveActive);
+			TransitionTo(intermission ? CoreGameState.Intermission : CoreGameState.WaveActive);
 		}
 
 		private void TransitionTo(CoreGameState next)

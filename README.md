@@ -1,119 +1,48 @@
-# BATTLE TANK — BẢO VỆ ĐẠI BÀNG HeadQuarters
+# Battle Tank · Nhóm 53
 
-Game bắn xe tăng 2D theo 10 đợt tấn công (Wave Defense), viết bằng **Godot 4.7 (.NET 8.0 / C#)**.
-Mã nguồn tách làm 3 tầng: lõi nghiệp vụ thuần C#, tầng kiểm thử và tầng hiển thị Godot.
+Game phòng thủ Đại Bàng theo thời gian thực trên Windows. Chơi đơn hoặc hai người chung bàn phím qua 10 đợt trên 7 bản đồ. Iron Crab xuất hiện ở đợt 5, Eagle Reaper ở đợt 10.
 
-Đồ án môn **Lập trình hướng đối tượng — Lớp 174347, Nhóm 53**.
+![Menu](docs/UI/main.png)
 
----
+## Chạy bản Windows
 
-## Tải về và chơi ngay (không cần cài gì)
+Giải nén toàn bộ `BattleTank_Win64.zip` vào thư mục có quyền ghi. Trong `BattleTank`, chạy `BattleTank.exe`. Giữ nguyên `Data` và `data_BattleTank_windows_x86_64` bên cạnh tệp thực thi. Chọn chế độ, chọn vai, vào trận. ZIP và video được cung cấp riêng khi nộp.
 
-Link tải: **https://github.com/tadnaut06/lthdt-Group53/releases**
+| Người chơi | Di chuyển | Bắn | Kỹ năng khi đủ nộ |
+|---|---|---|---|
+| P1 | W A S D | Space | E |
+| P2 | Phím mũi tên | Enter | / |
 
-1. Mở link trên, chọn bản mới nhất.
-2. Tải file **`BattleTank_Win64.zip`** (khoảng 71 MB).
-3. Giải nén, bạn được thư mục `BattleTank`.
-4. Giữ nguyên cả thư mục, chạy **`BattleTank.exe`** trong đó.
+Esc hoặc P mở menu tạm dừng để lưu trận và chỉnh âm lượng. Khi kết thúc dùng Space hoặc Enter để chơi lại, M để đổi chế độ.
 
-Lưu ý:
+## Chạy mã nguồn
 
-- Chỉ cần **Windows 10/11 64-bit**. Không cần cài Godot, không cần cài .NET.
-- Nếu Windows hiện "Windows protected your PC": bấm **More info** → **Run anyway**. File chưa có chữ ký số nên Windows hay cảnh báo.
-- Đừng tách riêng file `.exe`. Game cần hai thư mục `data_BattleTank_windows_x86_64` và `Data` đi kèm.
-- File lưu game và điểm cao nằm trong `Data/saves/` và `Data/highscores.json`.
+Dùng Godot 4.7.2 **.NET** và .NET SDK 8 với nguồn NuGet khả dụng. Từ thư mục chứa `project.godot` chạy
 
----
-
-## 1. Cấu trúc thư mục
-
-```text
-.
-├── BattleTank.sln              # Solution (mở bằng Visual Studio / Rider)
-├── BattleTank.csproj           # Dự án Godot (tầng hiển thị)
-├── project.godot               # Cấu hình Godot
-│
-├── scripts/                    # C# chạy trong Godot
-│   ├── WaveManager.cs           # Điều phối wave, điểm, trạng thái game
-│   ├── WaveManager.UI.cs        # Menu, HUD, màn hình kết thúc
-│   ├── PlayerTank.cs           # Xe người chơi (Sniper / Tanker)
-│   ├── EnemyTank.cs            # Xe địch + AI
-│   ├── BossTank.cs             # Lớp cơ sở cho boss
-│   ├── IronCrab.cs             # Mini boss (wave 5)
-│   ├── EagleReaper.cs          # Final boss (wave 10)
-│   ├── EagleBase.cs            # Căn cứ Đại Bàng
-│   ├── Bullet.cs               # Đạn
-│   ├── SupplyDrop.cs           # Hòm tiếp tế
-│   ├── MapDesigner.cs          # Sinh bản đồ theo wave
-│   ├── GameConfig.cs           # Nạp cấu hình JSON
-│   └── AudioManager.cs         # Âm thanh
-│
-├── scenes/                     # Scene Godot (.tscn)
-├── assets/                     # Hình ảnh, icon
-├── Data/                       # config.json, levels.json (dữ liệu ngoài)
-│
-├── src/BattleTank.Core/        # Lõi nghiệp vụ thuần C# (không phụ thuộc Godot)
-│   ├── Entities/                # PlayerCore, EnemyCore, BaseCore, BulletCore, CollisionDetector
-│   ├── AI/                      # IAIStrategy: BaseHunterAI, PlayerChaserAI, FlankerAI
-│   ├── Rules/                   # RuleEngine: luật thắng/thua, tính điểm
-│   ├── Patterns/                # ObjectPool<T> (mẫu thiết kế)
-│   ├── Infrastructure/          # JsonSaveStorage, JsonConfigLoader
-│   ├── Models/                  # DataModels, GameEnums
-│   ├── Interfaces/              # Hợp đồng giữa các tầng
-│   └── Exceptions/              # Ngoại lệ riêng của game
-│
-├── tests/BattleTank.Core.Tests/ # xUnit: unit test + integration test
-└── docs/                        # Tài liệu thiết kế và slide báo cáo
-```
-
----
-
-## 2. Yêu cầu
-
-- **.NET 8.0 SDK** trở lên
-- **Godot 4.7 (.NET)** trở lên để mở mã nguồn (đã chạy thử với 4.7.2 và 4.8)
-
----
-
-## 3. Biên dịch và kiểm thử
-
-```bash
-# Chạy toàn bộ unit + integration test (không cần mở Godot)
+```powershell
+dotnet restore BattleTank.sln
+dotnet build BattleTank.sln -m:1
 dotnet test tests/BattleTank.Core.Tests/BattleTank.Core.Tests.csproj
-
-# Biên dịch toàn bộ solution
-dotnet build BattleTank.sln
 ```
 
-## 4. Chạy game
+Import `project.godot` trong Godot .NET, chờ nhập tài nguyên, bấm Build rồi F5. Khi xuất Windows, cài export templates đúng phiên bản và chép `Data/config.json` cùng `Data/levels.json` vào thư mục Data cạnh EXE. Không đưa điểm cá nhân hoặc save vào gói phát hành.
 
-### Cách 1: chơi ngay, không cần cài Godot
+## Đọc và kiểm chứng
 
-Xem mục **[Tải về và chơi ngay](#tải-về-và-chơi-ngay-không-cần-cài-gì)** ở đầu file.
+- [Thiết kế, điều khiển, hình ảnh từng sân](docs/GAME_DESIGN.md)
+- [Use case, thuật toán, UML và mẫu thiết kế](docs/PHAN_TICH.md)
+- [Ma trận kiểm thử, lỗi và kịch bản chơi chéo](docs/KIEM_THU.md)
+- [Dàn bài báo cáo cập nhật](docs/BAO_CAO.md). Xem [slide chính](docs/BattleCity_PixelVintage_Final.pptx). Tệp PhanCong là tài liệu phân công ban đầu.
+- `scenes` chứa scene Godot, `scripts` điều phối và hiển thị, `src/BattleTank.Core` chứa luật và lưu trữ, `tests` chứa xUnit và kiểm tra Godot.
 
-### Cách 2: chạy từ mã nguồn
+## Lưu trận và khôi phục
 
-Mở thư mục dự án bằng **Godot 4.7 (.NET)** trở lên rồi nhấn **F5**, hoặc chạy:
+Trong trận, nhấn Esc hoặc P để lưu. Trên menu, rê chuột qua nút tải để xem thời điểm và điểm số. Giữ Shift khi bấm để mở bản dự phòng của lần lưu trước. Nhấn F11 để chuyển chế độ toàn màn hình.
 
-```bash
-godot --path .
-```
+Bản lưu v3 ghi trạng thái người chơi và căn cứ, gạch, lính, boss, đạn, hòm và vật phẩm. Bộ đếm và trạng thái ngẫu nhiên của các hệ thống chính đi cùng bản lưu. Game vẫn đọc v1 và v2 theo các trường từng phiên bản có. Các hiệu ứng hình ảnh tức thời và thứ tự va chạm của engine có thể khác sau khi tải.
 
----
+- [Thông số cân bằng và định dạng dữ liệu](docs/DU_LIEU.md)
+- [Ma trận 60 lượt kiểm thử và báo cáo hiệu năng](docs/KIEM_THU.md)
+- [Biểu mẫu chơi thử chéo](docs/PLAYTEST.csv)
 
-## 5. Điều khiển
-
-| | Di chuyển | Bắn | Skill |
-| :--- | :--- | :--- | :--- |
-| **Player 1** | `W` `A` `S` `D` | `Space` | `E` |
-| **Player 2** (Co-op) | Phím mũi tên | `Enter` | `/` |
-
-- `ESC` hoặc `P`: tạm dừng, lưu game, bật/tắt âm thanh.
-- `M`: đổi chế độ ở màn hình kết thúc.
-- Chế độ chơi: **Single Player** (Sniper hoặc Tanker) và **Co-op 2 người**.
-
----
-
-## 6. Tài liệu
-
-- [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — cơ chế, thông số, luồng màn hình.
+Video minh họa tự động chọn đợt và dựng một số tình huống để giới thiệu chức năng. Video và bản Windows nằm ngoài Git, cần đính kèm riêng khi phát hành.

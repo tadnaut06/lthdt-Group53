@@ -1,0 +1,150 @@
+# Nhật ký kiểm chứng · 16/12/2026
+
+Chạy từ thư mục dự án sau khi build và import. `godot` là tên thay thế cho đường dẫn Godot .NET console.
+
+```powershell
+dotnet test tests/BattleTank.Core.Tests/BattleTank.Core.Tests.csproj
+godot --headless res://tests/godot/checkpoint.tscn
+godot --headless --script res://tests/godot/arenas.gd
+godot --headless --fixed-fps 60 --script res://tests/godot/enemy_pacing.gd
+```
+
+xUnit đạt **60/60 lượt**. Phân theo lớp test, có 15 UnitTests, 10 GameplayTests, 8 BoundaryTests, 6 CheckpointTests, 6 IntegrationAndRegressionTests, 5 StorageRegressionTests, 5 WorldStorageTests và 5 ContractTests. Các bộ tham số được tính riêng. Ca FakeInputProvider cũ chỉ thử đối tượng giả. GameplayTests kiểm tra PlayerControls dùng trong game. Không quy toàn bộ số lượt thành unit test độc lập.
+
+| UC | Phân vùng và biên | Bằng chứng |
+|---|---|---|
+|01–02|Vai hợp lệ và null, chạm mép và giao nhau, góc cuối tia và ngoài tia|UnitTests, BoundaryTests|
+|03–04|HP bằng 0, đầy máu, căn cứ bị phá, bốn loại thính|BoundaryTests, checkpoint.tscn|
+|05|10 đợt, vị trí sinh, sông, nhịp bắn|arenas.gd và enemy_pacing.gd đạt. Đợt 9 với 8 lính, đỉnh 4 phát trong cửa sổ 11 tick|
+|06|Hết hàng đợi nhưng còn địch và ngược lại, hạ boss|BoundaryTests, CheckpointTests|
+|07|JSON hợp lệ, lỗi cú pháp, phần tử null, nghỉ giữa đợt|CheckpointTests, StorageRegressionTests và checkpoint.tscn đạt với mốc 0, 4, 5, 10|
+|08|Đồng điểm tại hạng 10, hai kho điểm tách biệt|BoundaryTests và IntegrationAndRegressionTests|
+
+**Thử cài lỗi**. Trong bản sao riêng thay đồng thời biên X của AABB từ `<` thành `<=` và điều kiện phát sự kiện chết từ `<= 0` thành `< 0`. Hai test TouchingEdgesAreNotAabbOverlap và ExactLethalHitEmitsOneDeathEvenAfterSecondContact thất bại, 58 ca còn lại đạt. Bản chính giữ nguyên. Đây là thử nghiệm tự động, mỗi người vẫn cần tự trình diễn debugger.
+
+## Nhật ký lỗi
+
+| ID | UC | Tái hiện | Sai lệch | Sửa | Kiểm tra lại |
+|---|---|---|---|---|---|
+|B01|04|Bốn va chạm cùng khung khi phá hòm|Sinh nhiều vật phẩm|Chặn mở hòm lặp|CheckpointSmoke kiểm tra một vật phẩm|
+|B02|07|Lưu lúc boss còn sống rồi tải|Mất boss|Lưu boss riêng và hoãn phục hồi scene|CheckpointSmoke 5, 10|
+|B03|06–07|Tải giữa hai đợt|Tính lại điểm đợt trước|Phân biệt trạng thái nghỉ|IntermissionResumesBeforeNextWave|
+|B04|05|Đổi khoảng sinh trong dữ liệu đợt|Có chỗ dùng giá trị cố định|Ưu tiên cấu hình từng đợt|IntervalUsesLevelOrFallback|
+|B05|07|Lưu địch đã mất máu|HP tối đa sai khi tải|Tách HP hiện tại và tối đa|BossAndEnemyKeepSeparateCurrentAndMaxHealth|
+|B06|04–07|Phá gạch bảo vệ rồi lưu|Tải lại tự đầy gạch|Ghi các ô đã mất|CheckpointSmoke và arenas.gd|
+|B07|05|Tạo sân có sông gần người chơi|Xóa nhầm ô nước|Giới hạn dọn ô|arenas.gd|
+
+Chưa gán tác giả hay mã commit cho các lỗi. Khi chơi thử, ghi người kiểm tra, bản build, thực tế, đạt hoặc trượt và liên kết bằng chứng.
+
+## Chơi chéo · 15 ca chưa chạy thủ công
+
+TV2 kiểm tra 01–08, TV1 kiểm tra 09–15 theo phân công đề xuất.
+
+| Ca | Thao tác | Kỳ vọng |
+|---|---|---|
+|01|Chọn Sniper đơn|P2 vắng mặt|
+|02|Đảo vai trong co-op|Phím giữ đúng người|
+|03|Dùng kỹ năng trước rồi sau đầy nộ|Chỉ lần đủ nộ kích hoạt|
+|04|Cho một người gục rồi cứu|Trở lại trận, HUD đúng|
+|05|Nhặt dấu cộng gần đầy HP|Không vượt tối đa|
+|06|Nhặt sét|Cộng nộ đúng giới hạn|
+|07|Phá 10 gạch bảo vệ rồi nhặt sửa|Còn thiếu 2 gạch|
+|08|Nhặt tím và chờ hơn 6 giây|Tốc độ trở lại bình thường|
+|09|Chơi đơn qua 10 đợt|Thắng sau địch cuối|
+|10|Chơi đôi qua 10 đợt|Cả hai cùng tới màn kết quả|
+|11|Để căn cứ bị phá|Thua và chơi lại được|
+|12|Tắt âm, thoát, mở lại|Giữ tùy chọn|
+|13|Lưu đợt 5, thoát hẳn, tải|Đúng boss và HP|
+|14|Tải slot lỗi trong bản thử riêng|Báo lỗi, không sập|
+|15|Kết thúc nhiều trận có điểm bằng nhau|Ưu tiên wave cao, tối đa 10 dòng|
+
+
+## Kiểm tra lưu và mở lại bằng hai tiến trình
+
+Chạy lần lượt hai lệnh dưới đây. Tệp thử nằm trong .godot, độc lập với slot của người chơi.
+
+```powershell
+godot --headless res://tests/godot/checkpoint.tscn -- --write-world
+godot --headless res://tests/godot/checkpoint.tscn -- --read-world
+godot --audio-driver Dummy --script res://tests/godot/performance.gd
+```
+
+Cả hai tiến trình đã đạt. Lần đầu dựng tình huống đợt 5, xóa một gạch ngoài khu bảo vệ, thêm một hòm, một vật phẩm và một viên đạn đang di chuyển, ghi JSON rồi thoát. Lần hai đọc file và kiểm tra trạng thái sau khi nạp. Bài thử so các trường vật phẩm, đạn, địch và boss cùng ô gạch. Cần chơi thử đường lưu từ giao diện, cả hai vai và các thời điểm khác nhau.
+
+## Đo hiệu năng
+
+Godot 4.7.2 .NET chạy đồ họa Windows với cửa sổ ẩn, âm thanh giả, không áp tốc độ khung hình mô phỏng. Tải và giải phóng scene 20 lần. Lần cuối đo đợt 9 trong 10 giây, tạo sẵn 8 lính và tắt xử lý chuyển đợt của manager. Trung bình 60,0 FPS, phân vị 95 thời gian khung hình 25,884 ms. Số node trong cây sau mỗi vòng bằng 1. Bộ nhớ tĩnh Godot báo 77.523.117 byte sau vòng đầu và 77.655.409 byte sau vòng cuối. Chênh 132.292 byte. Phép đo không bao gồm toàn bộ RAM hệ điều hành, chưa loại trừ rò rỉ dài hạn và không kiểm tra FPS khi thắng thua.
+
+## Phạm vi ôn tập và đối tượng giả
+
+- TV1 dùng FakeInputProvider và BlockedInput để kiểm tra tách lệnh P1/P2, chặn thao tác khi đang hồi chiêu, chuẩn hóa hướng. Đối chiếu thêm dữ liệu TV2 qua InMemorySaveStorage tại CoopRevivalAndWaveResumeTogether.
+- TV2 dùng InMemorySaveStorage và FailingScores để kiểm tra bản dự phòng và điều kiện không được ghi đè bảng điểm khi đọc lỗi. Khi ôn chéo, chạy lại test lệnh người chơi của TV1 rồi giải thích ảnh hưởng lên trạng thái đợt.
+- Ba điểm nối cần mở trong IDE gồm CoopRevivalAndWaveResumeTogether, RestoredScoreContinuesIntoLeaderboard và kiểm tra đợt 5 trong CheckpointSmoke.CheckWorld. Các fake bộ nhớ không thay thế test ghi đĩa.
+- Các mã TC dưới đây là đường dẫn ôn tập đề xuất. Hai thành viên cần đối chiếu tác giả thật và gắn minh chứng trước khi nộp.
+
+## Ma trận xUnit
+
+EP là phân vùng, BVA là kiểm tra biên và STATE là chuyển trạng thái. Các mã cùng tên phương thức có dữ liệu đầu vào khác nhau khi chạy theo tham số.
+
+| Mã | Phạm vi | UC | Kỹ thuật | Phương thức và dữ liệu | Kết quả |
+|---|---|---|---|---|---|
+|TC01|TV1|02|BVA|`BoundaryTests.BeamIncludesFarCornerButExcludesOutsideAndBehind`|PASS|
+|TC02|TV1|04|BVA|`BoundaryTests.DestroyedBaseCannotBeRepaired`|PASS|
+|TC03|TV1|04|BVA|`BoundaryTests.ExactLethalHitEmitsOneDeathEvenAfterSecondContact`|PASS|
+|TC04|TV2|06|BVA|`BoundaryTests.FinalWaveWaitsForQueueAndLiveEnemies`|PASS|
+|TC05|TV2|07|STATE|`BoundaryTests.IntermissionCannotBeResumedBeforePause`|PASS|
+|TC06|TV2|08|BVA|`BoundaryTests.LeaderboardResolvesTieByWaveAtCutoff`|PASS|
+|TC07|TV1|02|BVA|`BoundaryTests.TouchingEdgesAreNotAabbOverlap`|PASS|
+|TC08|TV2|08|EP|`BoundaryTests.TwoLeaderboardsShareStorageWithoutMixingSlots`|PASS|
+|TC09|TV2|07|STATE|`CheckpointTests.BossAndEnemyKeepSeparateCurrentAndMaxHealth(wave: 10)`|PASS|
+|TC10|TV2|07|STATE|`CheckpointTests.BossAndEnemyKeepSeparateCurrentAndMaxHealth(wave: 5)`|PASS|
+|TC11|TV2|07|STATE|`CheckpointTests.IntermissionResumesBeforeNextWave(wave: 0)`|PASS|
+|TC12|TV2|07|STATE|`CheckpointTests.IntermissionResumesBeforeNextWave(wave: 5)`|PASS|
+|TC13|TV2|05|EP|`CheckpointTests.IntervalUsesLevelOrFallback`|PASS|
+|TC14|TV2|07|STATE|`CheckpointTests.LegacyEmptyWaveDoesNotSkipLiveBoss`|PASS|
+|TC15|TV1|03,07|STATE|`ContractTests.CoopRevivalAndWaveResumeTogether`|PASS|
+|TC16|TV1|02|EP|`ContractTests.DisabledActionsDoNotConsumeInput`|PASS|
+|TC17|TV2|07|STATE|`ContractTests.PreviousSlotIsExplicitAndIndependent`|PASS|
+|TC18|TV2|08|STATE|`ContractTests.ReadFailureCannotOverwriteRankings`|PASS|
+|TC19|TV2|08|STATE|`ContractTests.RestoredScoreContinuesIntoLeaderboard`|PASS|
+|TC20|TV2|05|EP|`GameplayTests.AllStrategiesHonorTheOnlyFreeDirectionWithoutPlayer`|PASS|
+|TC21|TV1|02|BVA|`GameplayTests.CooldownAndSkillReadinessGateCommands`|PASS|
+|TC22|TV1|02|BVA|`GameplayTests.DiagonalAimHasUnitLength`|PASS|
+|TC23|TV1|02|EP|`GameplayTests.MovementAndActionsStayWithTheirPlayer`|PASS|
+|TC24|TV2|05|BVA|`GameplayTests.PartialGridRowIsRejected`|PASS|
+|TC25|TV2|05|BVA|`GameplayTests.RegionTieIsStableAndIgnoresDiagonalContact`|PASS|
+|TC26|TV1|02|BVA|`GameplayTests.RestoredFlightKeepsRemainingRange`|PASS|
+|TC27|TV2|05|EP|`GameplayTests.SealedMapHasNoCandidates`|PASS|
+|TC28|TV2|05|BVA|`GameplayTests.SentinelChangesBehaviourAtBoundary`|PASS|
+|TC29|TV2|05|BVA|`GameplayTests.SpawnSearchCannotWrapAcrossRows`|PASS|
+|TC30|TV2|05|EP|`IntegrationAndRegressionTests.JsonConfigLoader_InvalidLevels_ThrowsInvalidLevelDataException`|PASS|
+|TC31|TV2|07|EP|`IntegrationAndRegressionTests.JsonSaveStorage_CorruptJson_ThrowsSaveCorruptedException`|PASS|
+|TC32|TV2|08|EP|`IntegrationAndRegressionTests.JsonSaveStorage_HighScores_SortsTopDescending`|PASS|
+|TC33|TV2|07|STATE|`IntegrationAndRegressionTests.JsonSaveStorage_RoundTrip_RestoresFullGameState`|PASS|
+|TC34|TV2|06|EP|`IntegrationAndRegressionTests.Observer_UnsubscribeOnDestroy_DoesNotThrowNullRef`|PASS|
+|TC35|TV2|06|STATE|`IntegrationAndRegressionTests.RuleEngine_DefeatAndVictoryFlow_EvaluatesCorrectly`|PASS|
+|TC36|TV1|03,07|STATE|`StorageRegressionTests.CoopTimersSurviveDiskRoundTrip`|PASS|
+|TC37|TV2|07|EP|`StorageRegressionTests.InvalidNestedSaveFailsBeforeSceneReload(content: "{\"CurrentWave\":1,\"Players\":[{\"PlayerId\":1}],"···)`|PASS|
+|TC38|TV2|07|EP|`StorageRegressionTests.InvalidNestedSaveFailsBeforeSceneReload(content: "{\"CurrentWave\":3,\"Players\":[null]}")`|PASS|
+|TC39|TV2|07|EP|`StorageRegressionTests.InvalidNestedSaveFailsBeforeSceneReload(content: "{\"CurrentWave\":3,\"Players\":[{\"PlayerId\":1}],"···)`|PASS|
+|TC40|TV1|01|EP|`StorageRegressionTests.NullRoleReportsDomainError`|PASS|
+|TC41|TV2|05|EP|`UnitTests.AIStrategy_RuntimeSwap_ChangesMovementDecision`|PASS|
+|TC42|TV1|02|BVA|`UnitTests.BulletCore_MaxRange_DeactivatesWhenExceeded`|PASS|
+|TC43|TV1|02|BVA|`UnitTests.CollisionDetector_AABBAndBeamAndMapBounds_WorkAccurately`|PASS|
+|TC44|TV2|05|EP|`UnitTests.EnemyAIFactory_Create_ReturnsExpectedStrategy(aiType: BaseHunter, expectedName: "BaseHunter")`|PASS|
+|TC45|TV2|05|EP|`UnitTests.EnemyAIFactory_Create_ReturnsExpectedStrategy(aiType: Flanker, expectedName: "Flanker")`|PASS|
+|TC46|TV2|05|EP|`UnitTests.EnemyAIFactory_Create_ReturnsExpectedStrategy(aiType: PlayerChaser, expectedName: "PlayerChaser")`|PASS|
+|TC47|TV1|02|EP|`UnitTests.FakeInputProvider_StubsPlayerMovementAndActions`|PASS|
+|TC48|TV1|02|EP|`UnitTests.ObjectPool_AcquireAndRelease_ReusesInstances`|PASS|
+|TC49|TV1|03|STATE|`UnitTests.PlayerCore_CoopDowned_CanBeRevivedByHeal`|PASS|
+|TC50|TV1|04|BVA|`UnitTests.PlayerCore_Heal_NeverExceedsMaxHp`|PASS|
+|TC51|TV1|02|BVA|`UnitTests.PlayerCore_TakeDamage_ProtectsZeroHpInvariant`|PASS|
+|TC52|TV1|02|EP|`UnitTests.PlayerCore_TankerSkill_GrantsInvincibility`|PASS|
+|TC53|TV2|05|BVA|`UnitTests.RuleEngine_BeginOutOfRangeWave_ThrowsInvalidLevelDataException`|PASS|
+|TC54|TV2|07|STATE|`UnitTests.RuleEngine_PauseAndResume_RestoresPreviousState`|PASS|
+|TC55|TV2|07|STATE|`UnitTests.RuleEngine_PauseFromMenu_ThrowsInvalidGameStateException`|PASS|
+|TC56|TV2|07|EP|`WorldStorageTests.RejectBrokenWorldBeforeEnteringScene(field: "brick")`|PASS|
+|TC57|TV2|07|EP|`WorldStorageTests.RejectBrokenWorldBeforeEnteringScene(field: "flight")`|PASS|
+|TC58|TV2|07|EP|`WorldStorageTests.RejectBrokenWorldBeforeEnteringScene(field: "missing")`|PASS|
+|TC59|TV2|07|EP|`WorldStorageTests.RejectBrokenWorldBeforeEnteringScene(field: "supply")`|PASS|
+|TC60|TV2|07|EP|`WorldStorageTests.SavingTwiceKeepsBothRevisions`|PASS|

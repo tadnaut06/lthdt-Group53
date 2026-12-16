@@ -1,0 +1,29 @@
+name: BattleTank Core
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PROJECT: tests/BattleTank.Core.Tests/BattleTank.Core.Tests.csproj
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore "$PROJECT"
+      - name: Run xUnit
+        run: dotnet test "$PROJECT" --configuration Release --no-restore

@@ -82,7 +82,7 @@ namespace BattleTank.Core.AI
 	}
 
 	/// <summary>
-	/// Factory Method (Creational Pattern) tạo IAIStrategy theo loại AI,
+	/// Registry ánh xạ loại AI sang hàm tạo IAIStrategy,
 	/// hỗ trợ đăng ký thêm AI mới mà không sửa EnemyTank (OCP).
 	/// </summary>
 	public static class EnemyAIFactory
@@ -91,8 +91,12 @@ namespace BattleTank.Core.AI
 		{
 			[EnemyAIType.BaseHunter] = () => new BaseHunterAI(),
 			[EnemyAIType.PlayerChaser] = () => new PlayerChaserAI(),
-			[EnemyAIType.Flanker] = () => new FlankerAI()
+			[EnemyAIType.Flanker] = () => new FlankerAI(),
+			[EnemyAIType.Sentinel] = () => new SentinelAI()
 		};
+
+		private static readonly EnemyAIType[] Types = Enum.GetValues<EnemyAIType>();
+		public static EnemyAIType SelectType(uint sample) => Types[sample % (uint)Types.Length];
 
 		public static void Register(EnemyAIType type, Func<IAIStrategy> creator)
 		{

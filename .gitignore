@@ -30,3 +30,13 @@ desktop.ini
 # Save game & high score files (tao ra khi choi)
 Data/saves/
 Data/highscores.json
+Data/highscores.json.bak
+
+# Local references and generated Godot metadata for documentation
+/.freebuff/
+/ui tankbattle/
+/Checklist_BTL_Game_v2026.xlsx
+/docs/**/*.import
+/*.trx
+TestResults/
+~$*

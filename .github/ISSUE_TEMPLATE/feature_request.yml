@@ -1,0 +1,17 @@
+name: Cải tiến hoặc kiểm thử
+description: Thống nhất phạm vi trước khi làm
+title: "[Công việc] "
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: Mục tiêu và phạm vi thay đổi
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Điều kiện hoàn thành
+      description: Nêu đầu vào, kết quả cần thấy và cách kiểm tra.
+    validations:
+      required: true

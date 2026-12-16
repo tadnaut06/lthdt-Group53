@@ -39,7 +39,8 @@ namespace BattleTank.Core.Models
 	{
 		BaseHunter,
 		PlayerChaser,
-		Flanker
+		Flanker,
+		Sentinel
 	}
 
 	public readonly struct Vec2 : IEquatable<Vec2>
