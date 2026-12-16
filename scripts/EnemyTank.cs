@@ -165,31 +165,12 @@ public partial class EnemyTank : CharacterBody2D, IEnemyTarget
 		Vec2 chosen = Strategy.ChooseDirection(selfPos, current, playerPos, basePos, _clearDirs, _rng.RandfRange(-1.1f, 1.1f));
 		if (recovering)
 {
-    int available = 0;
-
-    for (int i = 0; i < _clearDirs.Length; i++)
-    {
-        // Bỏ qua hướng có vật cản
-        if (!_clearDirs[i])
-            continue;
-
-        // Tính tích vô hướng
-        float dot = Dirs[i].Dot(_dir);
-
-        // Chỉ xét hướng vuông góc
-        if (Mathf.Abs(dot) > 0.01f)
-            continue;
-
-        // Chọn ngẫu nhiên giữa các hướng ngang hợp lệ
-        available++;
-
-        if (_rng.RandiRange(1, available) == 1)
-        {
-            chosen = new Vec2(Dirs[i].X, Dirs[i].Y);
-        }
-    }
+    chosen = EnemyRecovery.ChooseDirection(
+        current,
+        chosen,
+        _clearDirs,
+        _rng.RandiRange);
 }
-
 
 		_dir = new Vector2(chosen.X, chosen.Y);
 		if (_sprite != null)
