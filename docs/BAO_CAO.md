@@ -20,7 +20,7 @@ TV1 thử nhặt thính, hồi sinh, dùng kỹ năng. TV2 chỉ ra thay đổi 
 
 ## 7–11 phút · Kiểm thử
 
-Mở [ma trận](KIEM_THU.md). Chạy 69 lượt xUnit và phân biệt kiểm tra scene. Mỗi người đổi một điều kiện biên trong bản sao rồi theo dõi biến, ngăn xếp, khôi phục và chạy lại.
+Mở [ma trận](KIEM_THU.md). Chạy 78 lượt xUnit và phân biệt kiểm tra scene. Mỗi người đổi một điều kiện biên trong bản sao rồi theo dõi biến, ngăn xếp, khôi phục và chạy lại.
 
 ## 11–15 phút · Thiết kế
 
