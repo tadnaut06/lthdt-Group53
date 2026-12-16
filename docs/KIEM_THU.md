@@ -9,7 +9,7 @@ godot --headless --script res://tests/godot/arenas.gd
 godot --headless --fixed-fps 60 --script res://tests/godot/enemy_pacing.gd
 ```
 
-xUnit đạt **69/78 lượt**. Phân theo lớp test, có 15 UnitTests, 14 GameplayTests, 8 BoundaryTests, 6 CheckpointTests, 6 IntegrationAndRegressionTests, 5 StorageRegressionTests, 10 WorldStorageTests, 5 ContractTests, 5 PlayerChaserTests và 4 EnemyRecoveryTests. Các bộ tham số được tính riêng. Ca FakeInputProvider cũ chỉ thử đối tượng giả. GameplayTests kiểm tra PlayerControls dùng trong game. Không quy toàn bộ số lượt thành unit test độc lập.
+xUnit đạt **78/78 lượt**. Phân theo lớp test, có 15 UnitTests, 14 GameplayTests, 8 BoundaryTests, 6 CheckpointTests, 6 IntegrationAndRegressionTests, 5 StorageRegressionTests, 10 WorldStorageTests, 5 ContractTests, 5 PlayerChaserTests và 4 EnemyRecoveryTests. Các bộ tham số được tính riêng. Ca FakeInputProvider cũ chỉ thử đối tượng giả. GameplayTests kiểm tra PlayerControls dùng trong game. Không quy toàn bộ số lượt thành unit test độc lập.
 
 | UC | Phân vùng và biên | Bằng chứng |
 |---|---|---|
@@ -41,6 +41,16 @@ B01–B07 thuộc nhật ký trước PR #1. Chưa xác định riêng commit s�
 | B08 | Người chơi gục chạm vật phẩm không hồi máu | Thiếu điều kiện loại thưởng khi người nhận đang gục | cd23693 | CheckSupplies | Đạt |
 | B09 | Nạp bản lưu chứa thông tin thực thể sai | Thiếu kiểm tra một số trường lồng nhau | cd23693 | InconsistentCheckpointIsRejected | Đạt |
 | B10 | Địch kẹt góc khi vẫn có lối rẽ | Chọn lại ngẫu nhiên có thể dẫn đến quay đầu liên tục | afe1025, 7c51be0 | TC75–78 và mobility.gd | Đạt trong lần chạy này |
+
+### Ba lỗi hồi quy sau bản 74cfc35
+
+Ba ca dưới đây được mở rộng trong bộ 78 ca. Trước khi sửa, 75 ca đạt và 3 ca thất bại. Sau khi sửa, cả 78 ca đạt. Godot đã ghi và đọc lại trạng thái đợt 5 ở hai tiến trình riêng.
+
+| ID | Tái hiện | Nguyên nhân | Thay đổi | Kiểm thử | Kết quả |
+|---|---|---|---|---|---|
+| B11 | Gọi đánh giá thua sau khi thắng hoặc theo thứ tự ngược lại | Chưa khóa kết quả cuối | 9adbe03 giữ kết quả được xác nhận đầu tiên đến trận mới | TC35 | Đạt |
+| B12 | Làm hỏng JSON chính, mở .bak rồi lưu tiếp | Xoay tệp hỏng thành bản dự phòng | 795d3ba giữ bản tốt đến khi tệp chính đọc được | TC65 | Đạt |
+| B13 | Thay tọa độ hoặc bộ đếm trong JSON bằng 1e999 | Chuyển số sang float hoặc double có thể tạo vô cực | JsonSaveStorage kiểm tra số hữu hạn khi đọc | TC36 | Đạt |
 
 ## Chơi chéo · 15 ca chưa có biên bản thủ công
 

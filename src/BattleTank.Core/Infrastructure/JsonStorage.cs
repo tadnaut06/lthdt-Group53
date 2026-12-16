@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using BattleTank.Core.Exceptions;
 using BattleTank.Core.Interfaces;
 using BattleTank.Core.Models;
@@ -11,8 +12,22 @@ namespace BattleTank.Core.Infrastructure
 {
 	public sealed class JsonSaveStorage : ISaveStorage
 	{
+		// Valid JSON numbers can overflow the target type (for example 1e999).
+		private sealed class FiniteNumber<T> : JsonConverter<T> where T : struct, System.Numerics.IFloatingPointIeee754<T>
+		{
+			public override T Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+			{
+				var value = JsonSerializer.Deserialize<T>(ref reader, JsonSerializerOptions.Default);
+				return T.IsFinite(value) ? value : throw new JsonException("Giá trị vượt phạm vi số hữu hạn.");
+			}
+
+			public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+				JsonSerializer.Serialize(writer, value, JsonSerializerOptions.Default);
+		}
+
 		private static readonly JsonSerializerOptions JsonOpts = new()
 		{
+			Converters = { new FiniteNumber<float>(), new FiniteNumber<double>() },
 			WriteIndented = true,
 			PropertyNameCaseInsensitive = true
 		};

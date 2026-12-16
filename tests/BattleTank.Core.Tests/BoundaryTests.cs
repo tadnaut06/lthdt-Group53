@@ -146,7 +146,16 @@ public class StorageRegressionTests
 			Assert.Equal(4f, players[0].OverdriveRemaining, 3);
 			Assert.Equal(12f, players[1].DownedRemaining, 3);
 			Assert.Equal(2.2f, players[1].ReviveProgress, 3);
+			var valid = File.ReadAllText(path);
+			foreach (var field in new[] { "Cooldown", "SkillRemaining", "SpawnRemaining", "X" })
+			{
+				var invalid = System.Text.RegularExpressions.Regex.Replace(
+					valid, $"\"{field}\": [0-9.]+", $"\"{field}\": 1e999");
+				Assert.NotEqual(valid, invalid);
+				File.WriteAllText(path, invalid);
+				Assert.Throws<SaveCorruptedException>(() => new JsonSaveStorage().LoadGame(path));
+			}
 		}
-		finally { File.Delete(path); }
+		finally { File.Delete(path); File.Delete(path + ".bak"); }
 	}
 }
