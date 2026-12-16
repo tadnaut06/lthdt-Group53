@@ -34,13 +34,13 @@ namespace BattleTank.Core.Infrastructure
 				&& dto.EnemyShotDelay is >= 0 and <= 1 && dto.Boss?.Left is not (< 0 or > 100);
 		}
 
-		private static void WriteAtomic(string path, string contents)
+		private static void WriteAtomic(string path, string contents, bool rotateBackup = true)
 		{
 			string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
 			try
 			{
 				File.WriteAllText(temp, contents);
-				if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+				if (File.Exists(path)) File.Replace(temp, path, rotateBackup ? path + ".bak" : null);
 				else File.Move(temp, path);
 			}
 			finally
@@ -59,8 +59,18 @@ namespace BattleTank.Core.Infrastructure
 			string dir = Path.GetDirectoryName(slotPath);
 			if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
+			// After loading the backup, keep it until the primary is readable again.
+			bool rotateBackup = true;
+			if (HasSave(slotPath) && HasSave(slotPath + ".bak"))
+			{
+				try { LoadGame(slotPath); }
+				catch (SaveCorruptedException ex) when (ex.InnerException is null or JsonException)
+				{
+					rotateBackup = false;
+				}
+			}
 			dto.SavedAtUtc = DateTime.UtcNow;
-			WriteAtomic(slotPath, JsonSerializer.Serialize(dto, JsonOpts));
+			WriteAtomic(slotPath, JsonSerializer.Serialize(dto, JsonOpts), rotateBackup);
 		}
 
 		public SaveGameDTO LoadGame(string slotPath)

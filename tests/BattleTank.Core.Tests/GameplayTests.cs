@@ -187,6 +187,16 @@ public sealed class WorldStorageTests : IDisposable
 		Assert.Throws<SaveCorruptedException>(() => slot.Read());
 		Assert.Equal(450, slot.Read(previous: true).Score);
 		Assert.Equal("{", File.ReadAllText(_path));
+
+		// Saving after recovery must not rotate corrupt JSON into the last good backup.
+		var restored = slot.Read(previous: true);
+		restored.Score = 900;
+		slot.Write(restored);
+		Assert.Equal(900, slot.Read().Score);
+		Assert.Equal(450, slot.Read(previous: true).Score);
+		restored.Score = 950;
+		slot.Write(restored);
+		Assert.Equal(900, slot.Read(previous: true).Score);
 	}
 
 	[Theory]
