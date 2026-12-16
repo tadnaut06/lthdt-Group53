@@ -4,6 +4,17 @@ Game phòng thủ Đại Bàng theo thời gian thực trên Windows. Chơi đơ
 
 ![Menu](docs/UI/main.png)
 
+## Phân công nghiên cứu và thuyết trình
+
+| Thành viên | GitHub | Nội dung phụ trách |
+|---|---|---|
+| Đặng Tuấn Đạt | [tadnaut06](https://github.com/tadnaut06) | Giới thiệu dự án, kiến trúc hướng đối tượng, điều khiển người chơi, vật phẩm, giao diện, chế độ hai người và lưu/khôi phục trận đấu. |
+| Nguyễn Mai Đức | [nguyenduc25022k6-del](https://github.com/nguyenduc25022k6-del) | Bản đồ và thuật toán BFS, bốn chiến lược AI, mẫu thiết kế Strategy và Factory, vị trí sinh lính, hành vi boss và kiểm thử. |
+
+Cả hai thành viên cùng chơi thử để minh họa chế độ hai người và trả lời câu hỏi về cách các phân hệ phối hợp.
+
+Có thể đối chiếu đóng góp lập trình qua [lịch sử commit](https://github.com/tadnaut06/lthdt-Group53/commits/main/) và [các pull request đã hợp nhất](https://github.com/tadnaut06/lthdt-Group53/pulls?q=is%3Apr+is%3Amerged).
+
 ## Chạy bản Windows
 
 Giải nén toàn bộ `BattleTank_Win64.zip` vào thư mục có quyền ghi. Trong `BattleTank`, chạy `BattleTank.exe`. Giữ nguyên `Data` và `data_BattleTank_windows_x86_64` bên cạnh tệp thực thi. Chọn chế độ, chọn vai, vào trận. ZIP và video được cung cấp riêng khi nộp.
