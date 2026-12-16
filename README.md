@@ -15,6 +15,12 @@ Cả hai thành viên cùng chơi thử để minh họa chế độ hai ngườ
 
 Có thể đối chiếu đóng góp lập trình qua [lịch sử commit](https://github.com/tadnaut06/lthdt-Group53/commits/main/) và [các pull request đã hợp nhất](https://github.com/tadnaut06/lthdt-Group53/pulls?q=is%3Apr+is%3Amerged).
 
+## Hồ sơ nộp bài
+
+[Mã nguồn và lịch sử Git](https://github.com/tadnaut06/lthdt-Group53) · [Báo cáo](docs/BAO_CAO.md) · [Slide](docs/BattleCity_PixelVintage_Final.pptx) · [Kết quả kiểm thử](docs/KIEM_THU.md)
+
+Nhóm có sử dụng AI để hỗ trợ viết và rà soát mã, tạo ví dụ kiểm thử và chuẩn bị tài liệu. Bảng trên ghi phạm vi thuyết trình. Lịch sử Git và các PR thể hiện thay đổi đã tích hợp.
+
 ## Chạy bản Windows
 
 Giải nén toàn bộ `BattleTank_Win64.zip` vào thư mục có quyền ghi. Trong `BattleTank`, chạy `BattleTank.exe`. Giữ nguyên `Data` và `data_BattleTank_windows_x86_64` bên cạnh tệp thực thi. Chọn chế độ, chọn vai, vào trận. ZIP và video được cung cấp riêng khi nộp.
@@ -42,8 +48,7 @@ Import `project.godot` trong Godot .NET, chờ nhập tài nguyên, bấm Build 
 
 - [Thiết kế, điều khiển, hình ảnh từng sân](docs/GAME_DESIGN.md)
 - [Use case, thuật toán, UML và mẫu thiết kế](docs/PHAN_TICH.md)
-- [Ma trận kiểm thử, lỗi và kịch bản chơi chéo](docs/KIEM_THU.md)
-- [Dàn bài báo cáo cập nhật](docs/BAO_CAO.md). Xem [slide chính](docs/BattleCity_PixelVintage_Final.pptx). Tệp PhanCong là tài liệu phân công ban đầu.
+- [Ma trận 78 lượt kiểm thử, nhật ký lỗi và hiệu năng](docs/KIEM_THU.md)
 - `scenes` chứa scene Godot, `scripts` điều phối và hiển thị, `src/BattleTank.Core` chứa luật và lưu trữ, `tests` chứa xUnit và kiểm tra Godot.
 
 ## Lưu trận và khôi phục
@@ -53,7 +58,6 @@ Trong trận, nhấn Esc hoặc P để lưu. Trên menu, rê chuột qua nút t
 Bản lưu v3 ghi trạng thái người chơi và căn cứ, gạch, lính, boss, đạn, hòm và vật phẩm. Bộ đếm và trạng thái ngẫu nhiên của các hệ thống chính đi cùng bản lưu. Game vẫn đọc v1 và v2 theo các trường từng phiên bản có. Các hiệu ứng hình ảnh tức thời và thứ tự va chạm của engine có thể khác sau khi tải.
 
 - [Thông số cân bằng và định dạng dữ liệu](docs/DU_LIEU.md)
-- [Ma trận 69 lượt kiểm thử và báo cáo hiệu năng](docs/KIEM_THU.md)
 - [Biểu mẫu chơi thử chéo](docs/PLAYTEST.csv)
 
 Video minh họa tự động chọn đợt và dựng một số tình huống để giới thiệu chức năng. Video và bản Windows nằm ngoài Git, cần đính kèm riêng khi phát hành.
