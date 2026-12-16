@@ -5,17 +5,24 @@ using BattleTank.Core.Interfaces;
 using BattleTank.Core.Models;
 using Godot;
 
-public partial class EnemyTank : CharacterBody2D
+public partial class EnemyTank : CharacterBody2D, IEnemyTarget
 {
+	public float HitRadius => 6f;
 	[Signal] public delegate void EnemyDiedEventHandler();
 
 	[Export] public float Speed = 35f;
-	[Export] public int Hp = 4;
+	[Export] public int Hp { get; private set; } = 4;
 	[Export] public PackedScene BulletScene;
 
 	public EnemyAIType AiType { get; private set; } = EnemyAIType.PlayerChaser;
 	public IAIStrategy Strategy { get; private set; }
 	public int MaxHp { get; private set; }
+
+	public void RestoreHealth(int hp, int maxHp)
+	{
+		Hp = Math.Max(1, hp);
+		MaxHp = Math.Max(Hp, maxHp);
+	}
 
 	private static readonly Vector2[] Dirs =
 	{
@@ -26,6 +33,8 @@ public partial class EnemyTank : CharacterBody2D
 	private Vector2 _dir = Vector2.Down;
 	private double _changeTimer;
 	private double _shootTimer;
+	internal const string ShotGroup = "regular_enemy_shots";
+	private WaveManager _manager;
 	private double _stuckTimer;
 	private Vector2 _lastPos;
 	private Sprite2D _sprite;
@@ -35,8 +44,9 @@ public partial class EnemyTank : CharacterBody2D
 	public override void _Ready()
 	{
 		AddToGroup("enemies");
+		_manager = GetTree().GetFirstNodeInGroup("wave_manager") as WaveManager;
 		CollisionMask |= 2; // Chặn đi qua sông (layer 2), nhưng đạn (mask 1) vẫn bay qua được
-		MaxHp = Hp;
+		MaxHp = Math.Max(MaxHp, Hp);
 		_rng.Randomize();
 		_sprite = GetNodeOrNull<Sprite2D>("Sprite2D");
 		_tileMap = GetTree().GetFirstNodeInGroup("tile_map") is TileMapLayer layer
@@ -45,11 +55,29 @@ public partial class EnemyTank : CharacterBody2D
 		_lastPos = GlobalPosition;
 		if (Strategy == null)
 		{
-			SetAiType((EnemyAIType)_rng.RandiRange(0, 2));
+			SetAiType(EnemyAIFactory.SelectType(_rng.Randi()));
 		}
 		PickDirection(avoidCurrent: false);
 		_shootTimer = _rng.RandfRange(0.9f, 2.0f);
 		QueueRedraw();
+	}
+
+	internal SavedEnemyDTO Capture() => new()
+	{
+		X = GlobalPosition.X, Y = GlobalPosition.Y, Hp = Hp, MaxHp = MaxHp, AiType = AiType,
+		Speed = Speed, DirX = _dir.X, DirY = _dir.Y, LastX = _lastPos.X, LastY = _lastPos.Y,
+		Change = _changeTimer, Shoot = _shootTimer, Stuck = _stuckTimer, RandomState = _rng.State
+	};
+
+	internal void RestoreBehaviour(SavedEnemyDTO saved)
+	{
+		_dir = new Vector2(saved.DirX, saved.DirY);
+		_lastPos = new Vector2(saved.LastX, saved.LastY);
+		_changeTimer = saved.Change;
+		_shootTimer = saved.Shoot;
+		_stuckTimer = saved.Stuck;
+		_rng.State = saved.RandomState;
+		if (_sprite != null) _sprite.Rotation = _dir.Angle() + Mathf.Pi / 2;
 	}
 
 	public void SetAiType(EnemyAIType aiType)
@@ -79,9 +107,6 @@ public partial class EnemyTank : CharacterBody2D
 		_changeTimer -= delta;
 		if (collided || stuck)
 		{
-			// Nếu phía trước có gạch chắn đường, bắn để phá gạch
-			if (collided && IsBrickAhead() && _shootTimer > 0.25)
-				_shootTimer = 0.05;
 			PickDirection(avoidCurrent: true);
 		}
 		else if (_changeTimer <= 0)
@@ -92,14 +117,16 @@ public partial class EnemyTank : CharacterBody2D
 		_shootTimer -= delta;
 		if (_shootTimer <= 0)
 		{
+			// Stagger retries so a group becoming ready together cannot fire as a burst.
+			if (_manager != null && !_manager.TryReserveEnemyShot())
+			{
+				_shootTimer = _rng.RandfRange(0.12f, 0.32f);
+				return;
+			}
 			Shoot();
 			_shootTimer = HasTargetInLineOfSight()
-				? _rng.RandfRange(0.75f, 1.35f)
+				? _rng.RandfRange(1.1f, 1.5f)
 				: _rng.RandfRange(1.4f, 2.6f);
-		}
-		else if (_shootTimer > 0.35 && HasTargetInLineOfSight())
-		{
-			_shootTimer = 0.25;
 		}
 	}
 
@@ -177,15 +204,6 @@ public partial class EnemyTank : CharacterBody2D
 		return lateral <= tolerance;
 	}
 
-	private bool IsBrickAhead()
-	{
-		if (_tileMap == null) return false;
-		Vector2 checkPos = GlobalPosition + _dir * 12f;
-		Vector2I cell = _tileMap.LocalToMap(_tileMap.ToLocal(checkPos));
-		TileData data = _tileMap.GetCellTileData(cell);
-		return data != null && data.GetCustomData("type").AsString() == "brick";
-	}
-
 	private void Shoot()
 	{
 		if (BulletScene == null) return;
@@ -193,8 +211,9 @@ public partial class EnemyTank : CharacterBody2D
 		var bullet = BulletScene.Instantiate<Bullet>();
 		bullet.Direction = _dir;
 		bullet.FromPlayer = false;
-		GetParent().AddChild(bullet);
+		bullet.AddToGroup(ShotGroup);
 		bullet.GlobalPosition = GlobalPosition + _dir * 8f;
+		GetParent().AddChild(bullet);
 	}
 
 	private float MinDistanceToTree()
@@ -237,11 +256,11 @@ public partial class EnemyTank : CharacterBody2D
 				_sprite.Modulate.B, Mathf.MoveToward(current, _targetAlpha, (float)delta * 6f));
 	}
 
-	public void TakeDamage(int damage, PlayerTank attacker = null)
+	public void TakeDamage(int damage, Vector2 direction, PlayerTank attacker = null)
 	{
-		if (Hp <= 0) return;
+		if (Hp <= 0 || damage <= 0) return;
 
-		Hp -= damage;
+		Hp = Math.Max(0, Hp - damage);
 		(GetTree().GetFirstNodeInGroup("audio_manager") as AudioManager)?.PlayHit();
 		QueueRedraw();
 		if (Hp <= 0)
@@ -261,6 +280,8 @@ public partial class EnemyTank : CharacterBody2D
 	{
 		if (Hp <= 0 || MaxHp <= 0) return;
 
+		if (AiType == EnemyAIType.Sentinel)
+			DrawArc(Vector2.Zero, 9f, 0, Mathf.Tau, 16, Colors.Cyan, 1f);
 		float barWidth = 14f;
 		float barHeight = 2f;
 		Vector2 barPos = new(-barWidth / 2f, -11f);

@@ -13,6 +13,21 @@ public partial class WaveManager : Node
 	[Export] public float BossIntermissionDuration = 10f;
 	[Export] public float SpawnInterval = 1.25f;
 	[Export] public int MaxActiveEnemies = 8;
+	private double _enemyShotDelay;
+
+	public override void _PhysicsProcess(double delta)
+	{
+		if (State == GameState.WaveActive && !GetTree().Paused)
+			_enemyShotDelay = Math.Max(0, _enemyShotDelay - delta);
+	}
+
+	public bool TryReserveEnemyShot()
+	{
+		if (State != GameState.WaveActive || _enemyShotDelay > 0 ||
+			GetTree().GetNodeCountInGroup(EnemyTank.ShotGroup) >= 4) return false;
+		_enemyShotDelay = 0.18;
+		return true;
+	}
 	[Export] public PackedScene MiniBossScene;
 	[Export] public PackedScene FinalBossScene;
 
@@ -30,35 +45,27 @@ public partial class WaveManager : Node
 		_ => ""
 	};
 
-	public enum GameState
-	{
-		Menu,
-		WaveActive,
-		Intermission,
-		Paused,
-		Victory,
-		GameOver
-	}
-
 	public GameState State { get; private set; } = GameState.Menu;
 	private GameState _stateBeforePause = GameState.WaveActive;
 	public int CurrentWave { get; private set; } = 0;
 	public int EnemiesRemainingToSpawn { get; private set; }
-	public int ActiveEnemyCount => GetTree().GetNodesInGroup("enemies").Count;
+	public int ActiveEnemyCount => GetTree().GetNodeCountInGroup("enemies");
 
 	private float _stateTimer = 3.0f;
+	private float _waveInterval;
 	private float _spawnTimer = 0f;
 	private float _crateTimer = 10f;
 	private readonly RandomNumberGenerator _rng = new();
-	private readonly List<Vector2> _spawnPoints = new();
-	private int _spawnIndex = 0;
+	// Interleave distant regions so consecutive arrivals come from different areas.
+	private SpawnPlanner _spawns;
 
 	private EagleBase _base;
 	private TileMapLayer _tileMap;
 	private AudioManager _audio;
 
 	// Core Logic & Data
-	private readonly JsonSaveStorage _saveStorage = new();
+	private SaveSlot _slot;
+	private Leaderboard _leaderboard;
 	private GameBalanceConfig _balance = new();
 	private List<LevelConfig> _levels = new();
 	private RuleEngine _ruleEngine;
@@ -71,15 +78,24 @@ public partial class WaveManager : Node
 	private int _score => _ruleEngine?.Score ?? 0;
 	private float _matchElapsed = 0f;
 
+	public override void _ExitTree()
+	{
+		if (IsInstanceValid(_base)) _base.BaseDestroyed -= OnBaseDestroyed;
+	}
+
 	public override void _Ready()
 	{
 		ProcessMode = ProcessModeEnum.Always;
 		AddToGroup("wave_manager");
 		_rng.Randomize();
+		_spawns = new SpawnPlanner(_rng);
 		_viewportSize = GetViewport().GetVisibleRect().Size;
 
 		LoadExternalConfigs();
 		_ruleEngine = new RuleEngine(_balance);
+		var storage = new JsonSaveStorage();
+		_slot = new SaveSlot(storage, GameConfig.SaveSlotPath);
+		_leaderboard = new Leaderboard(storage, GameConfig.HighScoresPath);
 
 		_audio = new AudioManager();
 		_audio.AddToGroup("audio_manager");
@@ -88,12 +104,13 @@ public partial class WaveManager : Node
 		_base = GetTree().GetFirstNodeInGroup("base") as EagleBase;
 		if (_base != null)
 		{
+			_base.Configure(_balance.BaseMaxHp);
 			_base.BaseDestroyed += OnBaseDestroyed;
 		}
 
 		_tileMap = GetParent().GetNodeOrNull<TileMapLayer>("TileMapLayer");
+		if (_tileMap != null) ArenaArt.Apply(_tileMap);
 
-		SetupSpawnPoints();
 		BuildArena(1);
 		SetupUI();
 
@@ -101,13 +118,14 @@ public partial class WaveManager : Node
 		{
 			var dto = GameConfig.PendingLoadSave;
 			GameConfig.PendingLoadSave = null;
-			RestoreFromSaveDto(dto);
+			// The parent cannot accept restored enemies while its children enter _Ready.
+			Callable.From(() => RestoreFromSaveDto(dto)).CallDeferred();
 		}
 		else if (GameConfig.ModeSelected)
 		{
 			_ruleEngine.StartMatch();
 			ApplyGameMode();
-			StartIntermission(3.0f, "CHUẨN BỊ WAVE 1!");
+			StartIntermission(3.0f);
 		}
 		else
 		{
@@ -138,38 +156,19 @@ public partial class WaveManager : Node
 		}
 	}
 
-	private void SetupSpawnPoints()
-	{
-		_spawnPoints.Clear();
-		// Dùng kích thước bản đồ (512x512), không phải khung hình 800x800.
-		float w = MapDesigner.WorldSize.X;
-		float h = MapDesigner.WorldSize.Y;
-
-		// 5 cửa xuất hiện quái trên đỉnh
-		_spawnPoints.Add(new Vector2(w * 0.15f, 32));
-		_spawnPoints.Add(new Vector2(w * 0.32f, 32));
-		_spawnPoints.Add(new Vector2(w * 0.50f, 32));
-		_spawnPoints.Add(new Vector2(w * 0.68f, 32));
-		_spawnPoints.Add(new Vector2(w * 0.85f, 32));
-
-		// 2 cửa đánh úp từ sườn
-		_spawnPoints.Add(new Vector2(32, h * 0.40f));
-		_spawnPoints.Add(new Vector2(w - 32, h * 0.40f));
-	}
-
-	/// <summary>Dựng lại toàn bộ địa hình theo sân đấu của wave.</summary>
-	private void BuildArena(int wave)
+	private void BuildArena(int wave, bool preserveGuard = false)
 	{
 		if (_tileMap == null) return;
 
-		MapDesigner.Build(_tileMap, wave);
+		MapDesigner.Build(_tileMap, wave, preserveGuard, _levels.Find(l => l.Wave == wave)?.ArenaIndex);
+		_spawns.Rebuild(_tileMap);
 
 		if (_bossHudBar != null)
 		{
 			_bossHudBar.Visible = false;
 		}
 
-		GD.Print($"Wave {wave} - Sân đấu: {MapDesigner.ArenaName(wave)} | {MapDesigner.BaseBrickCoords.Count} ô gạch bảo vệ.");
+		GD.Print($"Wave {wave} - Sân đấu: {_levels.Find(l => l.Wave == wave)?.ArenaName ?? MapDesigner.ArenaName(wave)} | {MapDesigner.BaseBrickCoords.Count} ô gạch bảo vệ.");
 	}
 
 	private void ShowModeMenu()
@@ -181,7 +180,7 @@ public partial class WaveManager : Node
 		ShowMenuPage(_mainMenuPage);
 	}
 
-	private void SelectMode(bool singlePlayer, PlayerTank.TankRole p1Role, PlayerTank.TankRole p2Role)
+	private void SelectMode(bool singlePlayer, TankRole p1Role, TankRole p2Role)
 	{
 		GameConfig.IsSinglePlayer = singlePlayer;
 		GameConfig.Player1Role = p1Role;
@@ -192,7 +191,7 @@ public partial class WaveManager : Node
 		GetTree().Paused = false;
 		_ruleEngine.StartMatch();
 		ApplyGameMode();
-		StartIntermission(3.0f, "CHUẨN BỊ WAVE 1!");
+		StartIntermission(3.0f);
 	}
 
 	private void ApplyGameMode()
@@ -200,7 +199,7 @@ public partial class WaveManager : Node
 		var p1 = GetParent().GetNodeOrNull<PlayerTank>("playertank");
 		var p2 = GetParent().GetNodeOrNull<PlayerTank>("playertank2");
 
-		p1?.SetRole(GameConfig.Player1Role);
+		p1?.ConfigureRole(GameConfig.Player1Role, _balance);
 
 		if (GameConfig.IsSinglePlayer)
 		{
@@ -213,7 +212,7 @@ public partial class WaveManager : Node
 		}
 		else
 		{
-			p2?.SetRole(GameConfig.Player2Role);
+			p2?.ConfigureRole(GameConfig.Player2Role, _balance);
 			if (_p2HudBox != null) _p2HudBox.Visible = true;
 		}
 	}
@@ -221,6 +220,22 @@ public partial class WaveManager : Node
 	public override void _Input(InputEvent @event)
 	{
 		if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
+
+		if (key.Keycode == Key.F11)
+		{
+			var window = GetWindow();
+			window.Mode = window.Mode == Window.ModeEnum.Fullscreen ? Window.ModeEnum.Windowed : Window.ModeEnum.Fullscreen;
+			GetViewport().SetInputAsHandled();
+			return;
+		}
+
+		if (State == GameState.Menu)
+		{
+			if (key.Keycode == Key.Escape && HandleMenuBack())
+				GetViewport().SetInputAsHandled();
+			return;
+		}
+
 		if (key.Keycode != Key.Escape && key.Keycode != Key.P) return;
 
 		if (State == GameState.WaveActive || State == GameState.Intermission)
@@ -237,16 +252,21 @@ public partial class WaveManager : Node
 
 	private void PauseGame()
 	{
+		_ruleEngine.Pause();
 		_stateBeforePause = State;
 		State = GameState.Paused;
 		GetTree().Paused = true;
+		if (_pauseNoticeLabel != null) _pauseNoticeLabel.Text = "";
+		if (_muteBtn != null) _muteBtn.Text = (_audio != null && _audio.IsMuted) ? "ÂM THANH: ĐANG TẮT" : "ÂM THANH: ĐANG BẬT";
 		if (_pauseOverlay != null) _pauseOverlay.Visible = true;
 	}
 
 	private void ResumeGame()
 	{
+		_ruleEngine.Resume();
 		State = _stateBeforePause;
 		GetTree().Paused = false;
+		if (_pauseNoticeLabel != null) _pauseNoticeLabel.Text = "";
 		if (_pauseOverlay != null) _pauseOverlay.Visible = false;
 	}
 
@@ -277,8 +297,8 @@ public partial class WaveManager : Node
 		if (State == GameState.Intermission)
 		{
 			_stateTimer -= (float)delta;
-			string nextWarning = IsBossWave(CurrentWave + 1) ? $"\n{BossWarning(CurrentWave + 1)}" : "";
-			ShowBannerText($"NGHỈ NGƠI: {Mathf.CeilToInt(_stateTimer)}s  |  SẮP RA WAVE {CurrentWave + 1}{nextWarning}", ColTextMain, false);
+			ShowIntermissionBanner(Mathf.CeilToInt(Mathf.Max(0f, _stateTimer)), CurrentWave + 1,
+				IsBossWave(CurrentWave + 1) ? BossWarning(CurrentWave + 1) : "");
 
 			if (_stateTimer <= 0)
 			{
@@ -292,7 +312,7 @@ public partial class WaveManager : Node
 			if (_spawnTimer <= 0 && EnemiesRemainingToSpawn > 0 && ActiveEnemyCount < maxActive)
 			{
 				SpawnEnemy();
-				_spawnTimer = SpawnInterval;
+				_spawnTimer = _waveInterval;
 			}
 
 			if (EnemiesRemainingToSpawn <= 0 && ActiveEnemyCount <= 0)
@@ -314,7 +334,7 @@ public partial class WaveManager : Node
 		CurrentWave = wave;
 		State = GameState.WaveActive;
 		_ruleEngine.BeginWave(wave);
-		BuildArena(wave);
+		BuildArena(wave, preserveGuard: wave > 1);
 
 		if (wave > 1)
 		{
@@ -323,6 +343,7 @@ public partial class WaveManager : Node
 
 		LevelConfig lvCfg = _levels.Find(l => l.Wave == wave);
 		EnemiesRemainingToSpawn = _ruleEngine.ComputeEnemySpawnCount(wave, GameConfig.IsSinglePlayer, lvCfg);
+		_waveInterval = RuleEngine.SpawnDelay(lvCfg, SpawnInterval);
 		_spawnTimer = 0.5f;
 		_crateTimer = _rng.RandfRange(7f, 11f);
 
@@ -330,29 +351,36 @@ public partial class WaveManager : Node
 		{
 			_base?.Repair(3);
 			_audio?.PlayAlert();
-			ShowBannerText($"◆ WAVE {CurrentWave}/{MaxWaves}: {BossWarning(wave)} ◆", ColCrimson, true);
+			bool final = wave == MaxWaves;
+			ShowGameBanner(
+				final ? "CẢNH BÁO FINAL BOSS" : "CẢNH BÁO MINI BOSS",
+				ColCrimson,
+				final ? $"WAVE {wave}: EAGLE REAPER" : $"WAVE {wave}: IRON CRAB",
+				ColGold,
+				final ? "PHÁO ĐÀI THÉP • HẠ GỤC TRÙM CUỐI ĐỂ KẾT THÚC CHIẾN DỊCH" : "ĐẤU TRƯỜNG MINI BOSS • BẮN SAU LƯNG ĐỂ GÂY ×3 SÁT THƯƠNG",
+				final ? ColCrimson : ColGold,
+				true);
 			GD.Print($"WAVE {wave}: {BossWarning(wave)}");
 			EmitSignal(SignalName.BossWaveStarted, wave, wave == MaxWaves);
 			SpawnBoss(wave);
 		}
 		else
 		{
-			ShowBannerText($"◆ WAVE {CurrentWave}/{MaxWaves} BẮT ĐẦU! ◆", ColGoldBright, true);
+			ShowGameBanner($"WAVE {wave}/{MaxWaves}", ColGold, $"WAVE {wave} BẮT ĐẦU!", ColTextMain,
+				$"{_levels.Find(l => l.Wave == wave)?.ArenaName ?? MapDesigner.ArenaName(wave)} • TIÊU DIỆT TOÀN BỘ QUÂN ĐỊCH", ColGold, true);
 		}
 
+		MapDesigner.ResolveOverlaps(_tileMap);
 		GD.Print($"Bắt đầu Wave {CurrentWave}: Tổng cộng {EnemiesRemainingToSpawn} kẻ địch.");
 	}
 
 	private void SpawnEnemy()
 	{
-		if (EnemyScene == null || _spawnPoints.Count == 0) return;
-
-		Vector2 spawnPos = _spawnPoints[_spawnIndex];
-		_spawnIndex = (_spawnIndex + 1) % _spawnPoints.Count;
+		if (EnemyScene == null || !_spawns.TryPickSpawn(GetTree(), _base, out var spawnPos)) return;
 
 		var enemy = EnemyScene.Instantiate<EnemyTank>();
 		enemy.GlobalPosition = spawnPos;
-		enemy.Hp = _balance.EnemyBaseHp;
+		enemy.RestoreHealth(_balance.EnemyBaseHp, _balance.EnemyBaseHp);
 		enemy.Speed = _ruleEngine.ComputeEnemySpeed(CurrentWave);
 		enemy.EnemyDied += () => _ruleEngine.RecordEnemyKill();
 
@@ -361,7 +389,7 @@ public partial class WaveManager : Node
 	}
 
 	/// <summary>Wave 5 gọi mini boss, wave 10 gọi final boss.</summary>
-	private void SpawnBoss(int wave)
+	private void SpawnBoss(int wave, SavedBossDTO saved = null)
 	{
 		PackedScene scene = wave == MaxWaves ? FinalBossScene : MiniBossScene;
 		if (scene == null)
@@ -371,6 +399,8 @@ public partial class WaveManager : Node
 		}
 
 		var boss = scene.Instantiate<BossTank>();
+		boss.MaxHp = wave == MaxWaves ? _balance.FinalBossHp : _balance.MiniBossHp;
+		boss.ConfigureSpeed(wave == MaxWaves ? _balance.FinalBossSpeed : _balance.MiniBossSpeed);
 		if (GameConfig.IsSinglePlayer)
 		{
 			boss.MaxHp = Mathf.RoundToInt(boss.MaxHp * 0.7f);
@@ -380,22 +410,23 @@ public partial class WaveManager : Node
 			? new Vector2(mapSize.X * 0.5f, mapSize.Y * 0.22f)
 			: new Vector2(mapSize.X * 0.5f, 72f);
 
+		if (saved != null)
+		{
+			boss.GlobalPosition = new Vector2(saved.X, saved.Y);
+			boss.RestoreHealth(saved.Hp, saved.MaxHp);
+		}
+
 		boss.BossHpChanged += OnBossHpChanged;
 		boss.BossDefeated += OnBossDefeated;
 
 		GetParent().AddChild(boss);
+		if (saved != null && (saved.DirX != 0 || saved.DirY != 0)) boss.RestoreBehaviour(saved);
 		GD.Print($"WAVE {wave}: {boss.BossName} xuất trận!");
 	}
 
 	private void OnBossHpChanged(string bossName, int currentHp, int maxHp)
 	{
-		if (_bossHudBar == null) return;
-
-		_bossHudBar.Visible = currentHp > 0;
-		_bossNameLabel.Text = bossName;
-		_bossHpBar.MaxValue = maxHp;
-		_bossHpBar.Value = currentHp;
-		_bossHpValueLabel.Text = $"{currentHp}/{maxHp}";
+		UpdateBossHud(bossName, currentHp, maxHp);
 	}
 
 	private void OnBossDefeated(string bossName)
@@ -415,7 +446,7 @@ public partial class WaveManager : Node
 		_ruleEngine.RecordWaveCleared();
 
 		var intermission = IsBossWave(CurrentWave) ? BossIntermissionDuration : IntermissionDuration;
-		if (CurrentWave >= MaxWaves)
+		if (_ruleEngine.EvaluateVictory(EnemiesRemainingToSpawn, ActiveEnemyCount))
 		{
 			TriggerVictory();
 			return;
@@ -424,7 +455,7 @@ public partial class WaveManager : Node
 		_base?.Repair(1);
 		RestoreBaseBricks(8);
 
-		StartIntermission(intermission, $"WAVE {CurrentWave} THÀNH CÔNG!\nĐÃ HỒI PHỤC CĂN CỨ {Mathf.CeilToInt(_base?.CurrentHp ?? 0)}/{_base?.MaxHp ?? 0} HP");
+		StartIntermission(intermission);
 	}
 
 	public void RepairBaseAndWalls(int baseHp, int brickCount)
@@ -437,16 +468,21 @@ public partial class WaveManager : Node
 	{
 		if (_tileMap == null) return;
 
+		var occupied = new List<Vector2>();
+		foreach (Node2D crate in GetTree().GetNodesInGroup("supply_crates"))
+			occupied.Add(crate.GlobalPosition);
+		foreach (Node2D item in GetTree().GetNodesInGroup("supply_pickups"))
+			occupied.Add(item.GlobalPosition);
+
 		for (int attempt = 0; attempt < 20; attempt++)
 		{
 			int cx = _rng.RandiRange(3, MapDesigner.Cols - 4);
 			int cy = _rng.RandiRange(4, MapDesigner.Rows - 7);
 			if (_tileMap.GetCellSourceId(new Vector2I(cx, cy)) != -1) continue;
 
-			var crate = new SupplyCrate
-			{
-				GlobalPosition = new Vector2((cx + 0.5f) * MapDesigner.TileSize, (cy + 0.5f) * MapDesigner.TileSize)
-			};
+			var center = _tileMap.ToGlobal(_tileMap.MapToLocal(new Vector2I(cx, cy)));
+			if (occupied.Exists(p => p.DistanceTo(center) < 2 * MapDesigner.TileSize)) continue;
+			var crate = new SupplyCrate { GlobalPosition = center };
 			GetParent().AddChild(crate);
 			return;
 		}
@@ -457,7 +493,7 @@ public partial class WaveManager : Node
 		if (_tileMap == null) return;
 
 		int restored = 0;
-				foreach (Vector2I cell in MapDesigner.BaseBrickCoords)
+		foreach (Vector2I cell in MapDesigner.BaseBrickCoords)
 		{
 			if (_tileMap.GetCellSourceId(cell) == -1)
 			{
@@ -466,13 +502,15 @@ public partial class WaveManager : Node
 				if (restored >= count) break;
 			}
 		}
+		if (restored > 0) MapDesigner.ResolveOverlaps(_tileMap);
 	}
 
-	private void StartIntermission(float duration, string message)
+	private void StartIntermission(float duration)
 	{
 		State = GameState.Intermission;
 		_stateTimer = duration;
-		ShowBannerText(message, ColTextMain, false);
+		ShowIntermissionBanner(Mathf.CeilToInt(duration), CurrentWave + 1,
+			IsBossWave(CurrentWave + 1) ? BossWarning(CurrentWave + 1) : "");
 	}
 
 	private void RespawnDeadPlayers()
@@ -491,17 +529,11 @@ public partial class WaveManager : Node
 		var players = GetTree().GetNodesInGroup("players");
 		if (players.Count == 0) return;
 
-		bool anyAlive = false;
+		var alive = new List<bool>(players.Count);
 		foreach (Node node in players)
-		{
-			if (node is PlayerTank p && !p.IsDead)
-			{
-				anyAlive = true;
-				break;
-			}
-		}
+			if (node is PlayerTank p) alive.Add(!p.IsDead);
 
-		if (!anyAlive)
+		if (_ruleEngine.EvaluateDefeat(false, alive))
 		{
 			TriggerGameOver(GameConfig.IsSinglePlayer
 				? "NGƯỜI CHƠI ĐÃ TỬ TRẬN!"
@@ -511,11 +543,13 @@ public partial class WaveManager : Node
 
 	private void OnBaseDestroyed()
 	{
+		_ruleEngine.EvaluateDefeat(true, Array.Empty<bool>());
 		TriggerGameOver("ĐẠI BÀNG ĐÃ BỊ BẮN HẠ!");
 	}
 
 	private void TriggerGameOver(string reason)
 	{
+		if (State == GameState.GameOver || State == GameState.Victory) return;
 		State = GameState.GameOver;
 		RecordHighScore(victory: false);
 		ShowEndScreen(false, reason);
@@ -537,9 +571,17 @@ public partial class WaveManager : Node
 			var dto = new SaveGameDTO
 			{
 				IsSinglePlayer = GameConfig.IsSinglePlayer,
-				Player1Role = (CoreTankRole)GameConfig.Player1Role,
-				Player2Role = (CoreTankRole)GameConfig.Player2Role,
-				CurrentWave = Math.Max(1, CurrentWave),
+				Player1Role = GameConfig.Player1Role,
+				Player2Role = GameConfig.Player2Role,
+				Version = 3,
+				RandomState = _rng.State,
+				EnemyShotDelay = _enemyShotDelay,
+				CurrentWave = CurrentWave,
+				IsIntermission = _stateBeforePause == GameState.Intermission,
+				IntermissionRemaining = _stateTimer,
+				SpawnRemaining = _spawnTimer,
+				CrateRemaining = _crateTimer,
+				SpawnIndex = _spawns.Cursor,
 				EnemiesRemainingToSpawn = EnemiesRemainingToSpawn,
 				BaseHp = _base?.CurrentHp ?? 10,
 				Score = _score,
@@ -548,49 +590,11 @@ public partial class WaveManager : Node
 				ElapsedSeconds = _matchElapsed
 			};
 
-			foreach (Node node in GetTree().GetNodesInGroup("players"))
-			{
-				if (node is not PlayerTank p) continue;
-				dto.Players.Add(new SavedPlayerDTO
-				{
-					PlayerId = p.PlayerId,
-					Role = (CoreTankRole)p.Role,
-					Hp = p.CurrentHp,
-					Rage = p.CurrentRage,
-					X = p.GlobalPosition.X,
-					Y = p.GlobalPosition.Y,
-					IsDead = p.IsDead
-				});
-			}
-
-			foreach (Node node in GetTree().GetNodesInGroup("enemies"))
-			{
-				if (node is EnemyTank e)
-				{
-					dto.ActiveEnemies.Add(new SavedEnemyDTO
-					{
-						X = e.GlobalPosition.X,
-						Y = e.GlobalPosition.Y,
-						Hp = e.Hp,
-						Speed = e.Speed,
-						AiType = e.AiType
-					});
-				}
-			}
-
-			if (_tileMap != null)
-			{
-				foreach (Vector2I cell in MapDesigner.BaseBrickCoords)
-				{
-					if (_tileMap.GetCellSourceId(cell) == -1)
-						dto.DestroyedBaseBricks.Add(new[] { cell.X, cell.Y });
-				}
-			}
-
-			_saveStorage.SaveGame(dto, GameConfig.SaveSlotPath);
-			ShowMenuNotice("ĐÃ LƯU TRẠNG THÁI TRẬN ĐẤU!", ColGreen);
+			MatchSnapshot.Capture(dto, GetTree(), _tileMap);
+			_slot.Write(dto);
+			ShowMenuNotice("// ĐÃ LƯU TRẠNG THÁI → Data/saves/save_slot_1.json", ColGreen);
 		}
-		catch (Exception ex)
+		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
 		{
 			GD.PrintErr($"[Save] {ex.Message}");
 			ShowMenuNotice("LỖI LƯU GAME!", ColCrimson);
@@ -600,8 +604,8 @@ public partial class WaveManager : Node
 	private void RestoreFromSaveDto(SaveGameDTO dto)
 	{
 		GameConfig.IsSinglePlayer = dto.IsSinglePlayer;
-		GameConfig.Player1Role = (PlayerTank.TankRole)dto.Player1Role;
-		GameConfig.Player2Role = (PlayerTank.TankRole)dto.Player2Role;
+		GameConfig.Player1Role = dto.Player1Role;
+		GameConfig.Player2Role = dto.Player2Role;
 		GameConfig.ModeSelected = true;
 
 		if (_menuOverlay != null) _menuOverlay.Visible = false;
@@ -612,56 +616,38 @@ public partial class WaveManager : Node
 		CurrentWave = dto.CurrentWave;
 		EnemiesRemainingToSpawn = dto.EnemiesRemainingToSpawn;
 		_matchElapsed = dto.ElapsedSeconds;
-		_ruleEngine.RestoreSnapshot(dto.CurrentWave, dto.Score, dto.TotalKills, dto.BossesDefeated);
+		_ruleEngine.RestoreSnapshot(dto.CurrentWave, dto.Score, dto.TotalKills, dto.BossesDefeated, dto.IsIntermission);
 
-		BuildArena(CurrentWave);
-		if (_tileMap != null && dto.DestroyedBaseBricks != null)
+		BuildArena(Math.Max(1, CurrentWave));
+		MatchSnapshot.Restore(dto, GetTree(), _tileMap, _base, EnemyScene, GetParent(), _ruleEngine, _balance.EnemyBaseHp);
+		_spawns.Cursor = dto.SpawnIndex;
+		_spawnTimer = dto.SpawnRemaining;
+		_crateTimer = dto.CrateRemaining;
+		if (dto.Version >= 3) _rng.State = dto.RandomState;
+		_enemyShotDelay = dto.EnemyShotDelay;
+		if (dto.IsIntermission)
 		{
-			foreach (int[] c in dto.DestroyedBaseBricks)
-			{
-				if (c.Length >= 2) _tileMap.EraseCell(new Vector2I(c[0], c[1]));
-			}
+			MapDesigner.ResolveOverlaps(_tileMap);
+			StartIntermission(dto.IntermissionRemaining);
+			return;
 		}
 
-		if (_base != null)
-		{
-			int diff = _base.CurrentHp - dto.BaseHp;
-			if (diff > 0) _base.TakeDamage(diff);
-			else if (diff < 0) _base.Repair(-diff);
-		}
+		_waveInterval = RuleEngine.SpawnDelay(_levels.Find(l => l.Wave == CurrentWave), SpawnInterval);
+		if (IsBossWave(CurrentWave) && (dto.Boss != null ||
+			(dto.Version == 1 && dto.BossesDefeated < (CurrentWave == MaxWaves ? 2 : 1))))
+			SpawnBoss(CurrentWave, dto.Boss);
 
-		foreach (Node node in GetTree().GetNodesInGroup("players"))
-		{
-			if (node is not PlayerTank p) continue;
-			var saved = dto.Players.Find(sp => sp.PlayerId == p.PlayerId);
-			if (saved != null)
-				p.RestoreFromSave(saved.Hp, saved.Rage, saved.IsDead, new Vector2(saved.X, saved.Y));
-		}
-
-		if (EnemyScene != null && dto.ActiveEnemies != null)
-		{
-			foreach (var se in dto.ActiveEnemies)
-			{
-				var enemy = EnemyScene.Instantiate<EnemyTank>();
-				enemy.GlobalPosition = new Vector2(se.X, se.Y);
-				enemy.Hp = Math.Max(1, se.Hp);
-				enemy.Speed = se.Speed;
-				enemy.SetAiType(se.AiType);
-				enemy.EnemyDied += () => _ruleEngine.RecordEnemyKill();
-				GetParent().AddChild(enemy);
-			}
-		}
-
+		MapDesigner.ResolveOverlaps(_tileMap);
 		State = GameState.WaveActive;
-		ShowBannerText($"◆ ĐÃ TẢI SAVE — WAVE {CurrentWave}/{MaxWaves} ◆", ColCyan, true);
+		ShowGameBanner("TẢI TRẬN ĐẤU", ColCyan, $"WAVE {CurrentWave}/{MaxWaves}", ColTextMain,
+			"ĐÃ KHÔI PHỤC TRẠNG THÁI TRẬN ĐẤU", ColCyan, true);
 	}
 
 	private void RecordHighScore(bool victory)
 	{
 		try
 		{
-			var list = _saveStorage.LoadHighScores(GameConfig.HighScoresPath);
-			list.Add(new HighScoreEntry
+			_leaderboard.Record(new HighScoreEntry
 			{
 				Mode = GameConfig.IsSinglePlayer ? "SINGLE" : "CO-OP",
 				Score = _score,
@@ -669,9 +655,8 @@ public partial class WaveManager : Node
 				Kills = _totalKills,
 				Victory = victory
 			});
-			_saveStorage.SaveHighScores(list, GameConfig.HighScoresPath);
 		}
-		catch (SaveCorruptedException ex)
+		catch (Exception ex) when (ex is SaveCorruptedException or System.IO.IOException or UnauthorizedAccessException)
 		{
 			GD.PrintErr($"[HighScore] {ex.Message}");
 		}

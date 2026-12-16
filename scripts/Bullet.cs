@@ -1,4 +1,7 @@
 using Godot;
+using BattleTank.Core.Entities;
+using BattleTank.Core.Models;
+using BattleTank.Core.Patterns;
 
 public partial class Bullet : Area2D
 {
@@ -12,11 +15,17 @@ public partial class Bullet : Area2D
 	public Vector2 VisualScale = Vector2.One;
 	public PlayerTank OwnerPlayer;
 
-	private float _traveled = 0f;
+	private static readonly ObjectPool<BulletCore> Flights = new(
+		() => new BulletCore(), flight => flight.Active = false, initialSize: 16);
+	private BulletCore _flight;
 	private Sprite2D _sprite;
 
 	public override void _Ready()
 	{
+		AddToGroup("live_flights");
+		_flight = Flights.Acquire();
+		_flight.Reset(new Vec2(Position.X, Position.Y), new Vec2(Direction.X, Direction.Y),
+			Speed, Damage, MaxRange, FromPlayer);
 		Rotation = Direction.Angle() + Mathf.Pi / 2;
 		BodyEntered += OnBodyEntered;
 		AreaEntered += OnAreaEntered;
@@ -36,20 +45,53 @@ public partial class Bullet : Area2D
 			notifier.ScreenExited += QueueFree;
 	}
 
+	internal SavedFlight Capture() => new()
+	{
+		X = GlobalPosition.X, Y = GlobalPosition.Y, Dx = Direction.X, Dy = Direction.Y,
+		Speed = Speed, Range = MaxRange, Distance = _flight.Traveled, Damage = Damage,
+		Owner = IsInstanceValid(OwnerPlayer) ? OwnerPlayer.PlayerId : 0,
+		ScaleX = VisualScale.X, ScaleY = VisualScale.Y, Tint = Tint.ToRgba32(),
+		Friendly = FromPlayer, Piercing = DestroyEnemyBullets, Regular = IsInGroup(EnemyTank.ShotGroup)
+	};
+
+	internal static void Restore(SavedFlight f, Node parent, PackedScene scene)
+	{
+		var b = scene.Instantiate<Bullet>();
+		b.Position = new Vector2(f.X, f.Y);
+		b.Direction = new Vector2(f.Dx, f.Dy);
+		b.Speed = f.Speed;
+		b.Damage = f.Damage;
+		b.MaxRange = f.Range;
+		b.Tint = new Color(f.Tint);
+		b.VisualScale = new Vector2(f.ScaleX, f.ScaleY);
+		b.FromPlayer = f.Friendly;
+		b.DestroyEnemyBullets = f.Piercing;
+		foreach (var p in parent.GetTree().GetNodesInGroup("players"))
+			if (p is PlayerTank tank && tank.PlayerId == f.Owner) b.OwnerPlayer = tank;
+		if (f.Regular) b.AddToGroup(EnemyTank.ShotGroup);
+		parent.AddChild(b);
+		b._flight.RestoreDistance(f.Distance);
+	}
+
+	public override void _ExitTree()
+	{
+		Flights.Release(_flight);
+		_flight = null;
+	}
+
 	public override void _PhysicsProcess(double delta)
 	{
-		float step = Speed * (float)delta;
-		Position += Direction * step;
+		_flight.Step((float)delta);
+		Position = new Vector2(_flight.Position.X, _flight.Position.Y);
 		if (MaxRange > 0f)
 		{
-			_traveled += step;
 			if (_sprite != null)
 			{
 				// Mờ dần nhẹ ở 25% tầm bắn cuối để thấy rõ tầm ngắn của Tanker
-				float remainRatio = Mathf.Clamp((MaxRange - _traveled) / (MaxRange * 0.25f), 0.25f, 1f);
+				float remainRatio = Mathf.Clamp((MaxRange - _flight.Traveled) / (MaxRange * 0.25f), 0.25f, 1f);
 				_sprite.Modulate = new Color(Tint.R, Tint.G, Tint.B, remainRatio);
 			}
-			if (_traveled >= MaxRange)
+			if (!_flight.Active)
 			{
 				QueueFree();
 				return;
@@ -78,6 +120,7 @@ public partial class Bullet : Area2D
 
 	private void OnBodyEntered(Node2D body)
 	{
+		if (IsQueuedForDeletion()) return;
 		if (body is PlayerTank player)
 		{
 			if (FromPlayer) return; // Không bắn nhầm đồng đội
@@ -86,18 +129,10 @@ public partial class Bullet : Area2D
 			return;
 		}
 
-		if (body is EnemyTank enemy)
+		if (body is IEnemyTarget target)
 		{
-			if (!FromPlayer) return; // Địch không bắn nhầm địch
-			enemy.TakeDamage(Damage, OwnerPlayer);
-			QueueFree();
-			return;
-		}
-
-		if (body is BossTank boss)
-		{
-			if (!FromPlayer) return; // Đạn của boss không bắn nhầm boss
-			boss.TakeDamage(Damage, Direction, OwnerPlayer);
+			if (!FromPlayer) return;
+			target.TakeDamage(Damage, Direction, OwnerPlayer);
 			QueueFree();
 			return;
 		}

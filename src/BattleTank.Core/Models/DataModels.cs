@@ -41,7 +41,7 @@ namespace BattleTank.Core.Models
 		public float EnemyWaveSpeedStep { get; set; } = 2.5f;
 		public float EnemyWaveSpeedCap { get; set; } = 27f;
 		public int MiniBossHp { get; set; } = 60;
-		public float MiniBossSpeed { get; set; } = 42f;
+		public float MiniBossSpeed { get; set; } = 47f;
 		public int FinalBossHp { get; set; } = 160;
 		public float FinalBossSpeed { get; set; } = 60f;
 		public int KillEnemyScore { get; set; } = 100;
@@ -65,6 +65,14 @@ namespace BattleTank.Core.Models
 
 	public class SavedPlayerDTO
 	{
+		public double Cooldown { get; set; }
+		public double BeamTick { get; set; }
+		public float SkillRemaining { get; set; }
+		public float OverdriveRemaining { get; set; }
+		public float DownedRemaining { get; set; }
+		public float ReviveProgress { get; set; }
+		public float FacingX { get; set; }
+		public float FacingY { get; set; } = -1;
 		public int PlayerId { get; set; }
 		public CoreTankRole Role { get; set; }
 		public int Hp { get; set; }
@@ -76,6 +84,15 @@ namespace BattleTank.Core.Models
 
 	public class SavedEnemyDTO
 	{
+		public ulong RandomState { get; set; }
+		public float DirX { get; set; }
+		public float DirY { get; set; }
+		public float LastX { get; set; }
+		public float LastY { get; set; }
+		public double Change { get; set; }
+		public double Shoot { get; set; }
+		public double Stuck { get; set; }
+		public int MaxHp { get; set; }
 		public float X { get; set; }
 		public float Y { get; set; }
 		public int Hp { get; set; }
@@ -83,8 +100,42 @@ namespace BattleTank.Core.Models
 		public EnemyAIType AiType { get; set; }
 	}
 
+	public class SavedBossDTO
+	{
+		public ulong RandomState { get; set; }
+		public float DirX { get; set; }
+		public float DirY { get; set; }
+		public float FacingX { get; set; }
+		public float FacingY { get; set; }
+		public float AimX { get; set; }
+		public float AimY { get; set; }
+		public float Spiral { get; set; }
+		public double Shoot { get; set; }
+		public double Turn { get; set; }
+		public double Summon { get; set; }
+		public double Burst { get; set; }
+		public int Phase { get; set; }
+		public int Left { get; set; }
+		public bool Enraged { get; set; }
+		public float X { get; set; }
+		public float Y { get; set; }
+		public int Hp { get; set; }
+		public int MaxHp { get; set; }
+	}
+
 	public class SaveGameDTO
 	{
+		public ulong RandomState { get; set; }
+		public double EnemyShotDelay { get; set; }
+		public List<int> BrickCells { get; set; }
+		public List<SavedSupply> Supplies { get; set; }
+		public List<SavedFlight> Flights { get; set; }
+		public SavedBossDTO Boss { get; set; }
+		public bool IsIntermission { get; set; }
+		public float IntermissionRemaining { get; set; }
+		public float SpawnRemaining { get; set; }
+		public float CrateRemaining { get; set; } = 10f;
+		public int SpawnIndex { get; set; }
 		public int Version { get; set; } = 1;
 		public bool IsSinglePlayer { get; set; }
 		public CoreTankRole Player1Role { get; set; }

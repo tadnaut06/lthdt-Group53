@@ -1,5 +1,7 @@
 using System;
 using Godot;
+using BattleTank.Core.Entities;
+using BattleTank.Core.Models;
 
 public partial class EagleBase : StaticBody2D
 {
@@ -7,15 +9,32 @@ public partial class EagleBase : StaticBody2D
 	[Signal] public delegate void BaseDamagedEventHandler(int currentHp, int maxHp);
 
 	[Export] public int MaxHp = 10;
-	public int CurrentHp { get; private set; }
+	private BaseCore _model;
+	public int CurrentHp => _model?.CurrentHp ?? MaxHp;
 	public bool IsDestroyed => CurrentHp <= 0;
 
 	private Sprite2D _sprite;
 
+	public void Configure(int hp)
+	{
+		MaxHp = Math.Max(1, hp);
+		_model = new BaseCore(MaxHp, new Vec2(GlobalPosition.X, GlobalPosition.Y));
+		QueueRedraw();
+	}
+
 	public override void _Ready()
 	{
-		CurrentHp = MaxHp;
+		Configure(MaxHp);
 		_sprite = GetNodeOrNull<Sprite2D>("Sprite2D");
+		if (_sprite != null)
+		{
+			_sprite.Texture = null;
+			_sprite.Draw += () =>
+			{
+				_sprite.DrawRect(new Rect2(-8, -8, 16, 16), new Color("#101525"));
+				UiEagleEmblem.Paint(_sprite, new Vector2(-9, -9), 1f);
+			};
+		}
 		QueueRedraw();
 	}
 
@@ -23,7 +42,7 @@ public partial class EagleBase : StaticBody2D
 	{
 		if (IsDestroyed) return;
 
-		CurrentHp = Math.Max(0, CurrentHp - damage);
+		_model.TakeDamage(damage);
 		EmitSignal(SignalName.BaseDamaged, CurrentHp, MaxHp);
 		QueueRedraw();
 
@@ -45,7 +64,7 @@ public partial class EagleBase : StaticBody2D
 	public void Repair(int amount)
 	{
 		if (IsDestroyed) return;
-		CurrentHp = Math.Min(MaxHp, CurrentHp + amount);
+		_model.Repair(amount);
 		EmitSignal(SignalName.BaseDamaged, CurrentHp, MaxHp);
 		QueueRedraw();
 	}

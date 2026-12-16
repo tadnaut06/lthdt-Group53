@@ -25,6 +25,42 @@ public partial class EagleReaper : BossTank
 	private float _spiral;
 	private Vector2 _aim = Vector2.Down;
 
+	internal override void ConfigureSpeed(float speed) => MoveSpeed = speed;
+
+	internal override void CaptureBehaviour(BattleTank.Core.Models.SavedBossDTO d)
+	{
+		d.RandomState = Rng.State;
+		d.Shoot = _shootTimer;
+		d.Turn = _directionTimer;
+		d.Burst = _burstTimer;
+		d.Left = _burstLeft;
+		d.Phase = _phase;
+		d.Summon = _summonTimer;
+		d.Spiral = _spiral;
+		d.DirX = _moveDir.X;
+		d.DirY = _moveDir.Y;
+		d.FacingX = Facing.X;
+		d.FacingY = Facing.Y;
+		d.AimX = _aim.X;
+		d.AimY = _aim.Y;
+	}
+
+	internal override void RestoreBehaviour(BattleTank.Core.Models.SavedBossDTO d)
+	{
+		Rng.State = d.RandomState;
+		_shootTimer = d.Shoot;
+		_directionTimer = d.Turn;
+		_burstTimer = d.Burst;
+		_burstLeft = d.Left;
+		_phase = d.Phase;
+		_summonTimer = d.Summon;
+		_spiral = d.Spiral;
+		_moveDir = new Vector2(d.DirX, d.DirY);
+		Facing = new Vector2(d.FacingX, d.FacingY);
+		_aim = new Vector2(d.AimX, d.AimY);
+		FaceTowards(Facing);
+	}
+
 	protected override void BossReady()
 	{
 		_moveDir = Rng.Randf() < 0.5f ? Vector2.Left : Vector2.Right;

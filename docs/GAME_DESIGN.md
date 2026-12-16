@@ -6,9 +6,9 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 
 ## 1. Tổng quan kỹ thuật & Khung hình
 - **Engine:** Godot 4.7 (.NET 8.0 / C#), trình kết xuất GL Compatibility.
-- **Kích thước khung nhìn (Viewport):** `800 x 800 px` (phóng to nguyên 2x lên cửa sổ `1600 x 1600 px`).
+- **Kích thước khung nhìn và cửa sổ mặc định:** `800 x 800 px`, phóng theo bội số nguyên.
 - **Kích thước bản đồ chiến đấu:** `32 x 32` ô, mỗi ô `16 x 16 px` → `512 x 512 px`.
-- **Camera2D:** đặt tại tâm `(256, 256)`, `zoom = 1.5625` để khớp vừa khung `800 x 800`.
+- **Camera2D:** đặt tại tâm `(256, 256)`, `zoom = 1.3125` cho sân `672 x 672` trong cửa sổ `800 x 800`, chừa hai dải HUD cao 64 px.
 - **Thể loại:** Bắn xe tăng 2D bảo vệ căn cứ theo từng đợt (Wave Defense), hỗ trợ **Single Player (1 người)** và **Co-op (2 người chung bàn phím)**.
 
 ---
@@ -26,8 +26,8 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 ```
 
 ### Các thành phần HUD trong trận (`WaveManager.cs`)
-1. **Góc trên trái (`_infoLabel`):** `WAVE: X/10 | QUÁI CÒN: Y | ĐẠI BÀNG: HP/10HP`
-2. **Dưới góc trên trái (`_bossLabel`):** Thanh chữ máu Boss (`IRON CRAB: 60/60 HP`, chỉ hiện khi có Boss).
+1. **Dải trên sân (`_infoLabel`):** `WAVE: X/10 | QUÁI CÒN: Y | ĐẠI BÀNG: HP/10HP`
+2. **Dòng thứ hai phía trên sân (`_bossHudBar`):** Thanh chữ máu Boss (`IRON CRAB: 60/60 HP`, chỉ hiện khi có Boss).
 3. **Góc dưới trái (`_p1Label`):** Trạng thái P1 (`P1 (WASD) [Role]: HP/MaxHP | Nộ % / SKILL SẴN (E) / SKILL ĐANG BẬT! / CẦU CỨU / TỬ TRẬN`).
 4. **Góc dưới phải (`_p2Label`):** Trạng thái P2 (ẩn khi chơi Single Player).
 5. **Giữa màn hình (`_bannerLabel`):**
@@ -75,16 +75,17 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 - **Máu mặc định:** `4 HP` | **Tốc độ theo wave:** `38 + min(27, wave * 2.5)` px/s.
 - **AI thông minh:**
   - Dùng `TestMove` kiểm tra 4 hướng thoáng trước khi rẽ, tránh đâm lại tường cũ và chống kẹt góc.
-  - Tự chọn mục tiêu là người chơi gần nhất (trong `200 px`) hoặc căn cứ Đại Bàng.
+  - BaseHunter hướng về căn cứ, PlayerChaser theo người chơi gần nhất, Flanker tìm đường vòng. Sentinel có vòng xanh, lùi khi cách người chơi dưới 72 đơn vị và hướng đến điểm giữa người chơi với căn cứ khi ở xa.
   - Tự bắn nhanh hơn khi phát hiện tường gạch chắn đường hoặc khi người chơi/Đại Bàng nằm thẳng hàng phía trước.
 
 ### Mini Boss — Wave 5: **IRON CRAB** (`IronCrab.cs`)
-- **Máu:** `60 HP` (Single Player: `42 HP`) | **Tốc độ:** `42 px/s` (`×1.3` khi nổi giận).
+- **Máu:** `60 HP` (Single Player: `42 HP`) | **Tốc độ:** `47 px/s` (`×1.3` khi nổi giận).
+- **Đổi hướng:** Sau mỗi 2,5–3,4 giây, giảm còn 1,9–2,6 giây khi máu còn 50% trở xuống. Va chạm có thể làm Boss đổi hướng sớm hơn.
 - **Cơ chế giáp hướng:**
   - **Mặt trước:** giáp dày, chỉ nhận `1` sát thương (`ChipDamage`).
   - **Hai hông:** sát thương bình thường.
   - **Lưng:** nhận **x3 sát thương** (`RearMultiplier = 3`).
-- **Tấn công:** bắn loạt 3 viên (5 viên khi nổi giận dưới 50% HP) + gọi `1` lính tiếp viện (`speed = 50 px/s`).
+- **Tấn công:** bắn loạt 3 viên (5 viên khi nổi giận từ ngưỡng 50% HP) + gọi `1` lính tiếp viện (`speed = 50 px/s`).
 
 ### Final Boss — Wave 10: **EAGLE REAPER** (`EagleReaper.cs`)
 - **Máu:** `160 HP` (Single Player: `112 HP`) | **Tốc độ:** `60 px/s` (tăng theo phase: `×1.0` / `×1.5` / `×2.0`).
@@ -95,16 +96,17 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 
 ---
 
-## 6. Lộ trình 10 Wave & 6 Bản đồ (`MapDesigner.cs` & `WaveManager.cs`)
+## 6. Lộ trình 10 Wave & 7 Bản đồ (`MapDesigner.cs` & `WaveManager.cs`)
 
 | Wave | Tên Sân Đấu | Đặc điểm địa hình | Số lính (Co-op / Single) |
 | :--- | :--- | :--- | :--- |
-| **1 – 2** | **ĐỒNG BẰNG KHAI MẠC** | Sân mở, các cụm gạch dày 2 ô, trụ thép và bụi cây che tầm nhìn | `8, 10` / `5, 6` |
-| **3 – 4** | **MÊ CUNG GẠCH** | Các dãy tường gạch so le dày 2 ô, hành lang rộng 2 ô buộc di chuyển zíc-zắc | `12, 14` / `8, 9` |
-| **5** | **ĐẤU TRƯỜNG MINI BOSS** | Giữa sân rộng cho Boss, hành lang gạch 2 bên để né đạn & vòng ra sau lưng Boss | `4` + **Iron Crab** / `2` + **Iron Crab** |
-| **6 – 7** | **RỪNG VÀ SÔNG** | Dòng sông nước (`Water`) chắn ngang giữa sân với 3 cây cầu gạch, rừng cây rậm | `18, 20` / `12, 13` |
-| **8 – 9** | **PHÁO ĐÀI THÉP** | Vành đai thép dày 2 ô phía trên, hành lang hẹp dẫn về căn cứ | `22, 24` / `14, 16` |
-| **10** | **ĐẤU TRƯỜNG FINAL BOSS** | 2 pháo đài thép góc trên, vòng gạch quanh trung tâm, khiên thép trước căn cứ | `5` + **Eagle Reaper** / `3` + **Eagle Reaper** |
+| **1 – 2** | [ĐỒNG BẰNG KHAI MẠC](Maps/map1.png) | Sân mở, các cụm gạch dày 2 ô, trụ thép và bụi cây che tầm nhìn | `8, 10` / `5, 6` |
+| **3 – 4** | [MÊ CUNG GẠCH](Maps/map3.png) | Tường gạch so le xen trụ thép, nhiều ngã rẽ và hai lối vòng ngoài | `12, 14` / `8, 9` |
+| **5** | [ĐẤU TRƯỜNG MINI BOSS](Maps/map5.png) | Giữa sân rộng cho Boss, hành lang gạch 2 bên để né đạn & vòng ra sau lưng Boss | `4` + **Iron Crab** / `2` + **Iron Crab** |
+| **6 – 7** | [RỪNG VÀ SÔNG](Maps/map6.png) | Sông uốn khúc có ba lối qua rộng 3, 4 và 3 ô, xen các cụm cây | `18, 20` / `12, 13` |
+| **8** | [PHÁO ĐÀI THÉP](Maps/map8.png) | Hai cánh thép nhiều lớp, cụm tường chữ U ở giữa và các lối vòng | `22` / `14` |
+| **9** | [QUẦN ĐẢO](Maps/map9.png) | Các dải nước chia đường di chuyển | `24` / `16` |
+| **10** | [ĐẤU TRƯỜNG FINAL BOSS](Maps/map10.png) | Hai góc thép, vòng bát giác đứt đoạn và tường gạch trước căn cứ | `5` + **Eagle Reaper** / `3` + **Eagle Reaper** |
 
 ### 4 loại ô địa hình (`tileset.png`)
 - **Gạch (`brick`):** Chắn xe + đạn, có thể bắn vỡ từng ô.
@@ -131,30 +133,3 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 - **Scene chính:** `main.tscn`
 
 ---
-
-## 9. Prompt & Spec thiết kế giao diện trên Stitch
-
-- **Khung hình chuẩn:** Tỷ lệ vuông **1:1 (`800 x 800 px`)**, phong cách **Retro-Modern Arcade / Tactical Pixel Tank**, chữ vuông (monospace / pixel), nền tối quân sự (`#080A12` / `#121722`) kết hợp viền vàng kim (`#F2BF38`), xanh cyan (`#4DB8FF`) cho Sniper và cam/hổ phách (`#FF9933`) cho Tanker.
-
-### Prompt gợi ý dán vào Stitch (từng màn hình hoặc cả bộ)
-
-**1. Main Menu (Màn hình mở đầu):**
-> Design a 1:1 (800x800) retro-modern tactical arcade game start screen for "BATTLE TANK — BẢO VỆ ĐẠI BÀNG". Dark metallic navy background (#080A12) with subtle pixel grid/radar texture and glowing gold border (#F2BF38). Centered framed card (#121722) with bold blocky arcade title "BATTLE TANK", subtitle "DEFEND THE EAGLE BASE • 10 WAVES", golden eagle emblem, and 3 chunky beveled square buttons stacked vertically: "▶ PLAY" (highlighted gold primary), "? HOW TO PLAY" (dark steel blue), "✕ EXIT" (muted dark crimson).
-
-**2. Mode & Role Selection (Chọn chế độ & Xe tăng):**
-> Design two matching 1:1 (800x800) UI screens in the same dark tactical arcade style:
-> - Screen A (Mode Select): Title "CHỌN CHẾ ĐỘ" with two large side-by-side or stacked cards: "SINGLE (1 NGƯỜI CHƠI)" and "CO-OP (2 NGƯỜI CHƠI)", plus a "← QUAY LẠI" button.
-> - Screen B (Role Select): Two detailed tank class cards comparing "SNIPER" (cyan #4DB8FF, 3 HP, Fast, Piercing Beam, 360° Laser Skill) vs "TANKER" (amber #FF9933, 5 HP, Heavy Armor, Spread Shot, Invincible Shield Skill), with tank pixel icons and a "← QUAY LẠI" button. (For Co-op: toggle between "P1: SNIPER | P2: TANKER" and "P1: TANKER | P2: SNIPER").
-
-**3. How To Play Modal (Hướng dẫn chơi):**
-> Design a 1:1 (800x800) "HƯỚNG DẪN CHƠI" modal overlay in the same boxy arcade style with 3 clean sections inside a dark framed panel:
-> 1) Controls & Roles (P1 WASD + Space + E, P2 Arrows + Enter + /, Sniper vs Tanker).
-> 2) Supply Drop Guide ("HÒM THÍNH"): parachute crate icon → shoot to open → drive over pickup (18s), showing 4 color-coded square badges: Green (+) +2 HP/Revive, Blue (⚡) +50 Rage, Gold (☐) +2 Base HP & 8 Bricks, Purple (●) Overdrive 6s (+25% speed & fast fire).
-> 3) Objective: Defend Eagle Base across 10 Waves (Bosses at Wave 5 & 10) + Co-op 3s proximity revive, with a "← QUAY LẠI" button.
-
-**4. In-Game HUD Overlay (Giao diện trong trận):**
-> Design a minimal non-intrusive 1:1 (800x800) HUD overlay for a top-down 2D tank game:
-> - Top-left compact bar: "WAVE 5/10 | QUÁI CÒN: 6 | ĐẠI BÀNG: 10/10 HP" with mini eagle icon, and a Boss HP bar directly below ("IRON CRAB: 60/60 HP" in orange-red).
-> - Bottom-left P1 status pill (gold #FFD94D): "P1 [SNIPER] ♥♥♥ | NỘ 100% [E]".
-> - Bottom-right P2 status pill (cyan #4DCBFF): "P2 [TANKER] ♥♥♥♥♥ | SKILL ĐANG BẬT!".
-> - Center translucent banner for Wave Start / Intermission countdown / Victory / Game Over ("[SPACE/ENTER: Chơi lại | M: Đổi chế độ]").

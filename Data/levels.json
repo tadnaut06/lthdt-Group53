@@ -7,6 +7,6 @@
   { "wave": 6, "arenaName": "RỪNG VÀ SÔNG", "arenaIndex": 4, "coopEnemyCount": 18, "singleEnemyCount": 12, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.10 },
   { "wave": 7, "arenaName": "RỪNG VÀ SÔNG", "arenaIndex": 4, "coopEnemyCount": 20, "singleEnemyCount": 13, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.05 },
   { "wave": 8, "arenaName": "PHÁO ĐÀI THÉP", "arenaIndex": 5, "coopEnemyCount": 22, "singleEnemyCount": 14, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 1.00 },
-  { "wave": 9, "arenaName": "PHÁO ĐÀI THÉP", "arenaIndex": 5, "coopEnemyCount": 24, "singleEnemyCount": 16, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 0.95 },
+  { "wave": 9, "arenaName": "QUẦN ĐẢO", "arenaIndex": 7, "coopEnemyCount": 24, "singleEnemyCount": 16, "isBossWave": false, "isFinalBoss": false, "spawnInterval": 0.95 },
   { "wave": 10, "arenaName": "ĐẤU TRƯỜNG FINAL BOSS", "arenaIndex": 6, "coopEnemyCount": 5, "singleEnemyCount": 3, "isBossWave": true, "isFinalBoss": true, "spawnInterval": 1.35 }
 ]

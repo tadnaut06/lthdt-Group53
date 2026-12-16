@@ -1,4 +1,5 @@
 using System;
+using BattleTank.Core.Models;
 using Godot;
 
 /// <summary>
@@ -6,8 +7,9 @@ using Godot;
 /// Boss được thêm vào group "enemies" nên wave chỉ được tính là dọn xong
 /// khi cả lính thường lẫn boss đều đã chết.
 /// </summary>
-public partial class BossTank : CharacterBody2D
+public abstract partial class BossTank : CharacterBody2D, IEnemyTarget
 {
+	public float HitRadius => 14f;
 	[Signal] public delegate void BossHpChangedEventHandler(string bossName, int currentHp, int maxHp);
 	[Signal] public delegate void BossDefeatedEventHandler(string bossName);
 
@@ -26,7 +28,7 @@ public partial class BossTank : CharacterBody2D
 
 	public override void _Ready()
 	{
-		CurrentHp = MaxHp;
+		if (CurrentHp <= 0) CurrentHp = MaxHp;
 		AddToGroup("enemies");
 		CollisionMask |= 2; // Chặn đi qua sông (layer 2)
 		Rng.Randomize();
@@ -45,10 +47,18 @@ public partial class BossTank : CharacterBody2D
 	public override void _PhysicsProcess(double delta) => Think(delta);
 
 	/// <summary>Khởi tạo riêng của từng boss.</summary>
-	protected virtual void BossReady() { }
+	protected abstract void BossReady();
+	internal abstract void ConfigureSpeed(float speed);
+	internal abstract void CaptureBehaviour(SavedBossDTO data);
+	internal abstract void RestoreBehaviour(SavedBossDTO data);
 
-	/// <summary>Logic AI chạy mỗi frame vật lý.</summary>
-	protected virtual void Think(double delta) { }
+	public void RestoreHealth(int hp, int maxHp)
+	{
+		MaxHp = maxHp;
+		CurrentHp = hp;
+	}
+
+	protected abstract void Think(double delta);
 
 	/// <param name="hitDirection">Hướng bay của viên đạn (dùng cho boss có giáp).</param>
 	public virtual void TakeDamage(int damage, Vector2 hitDirection, PlayerTank attacker = null)
@@ -59,6 +69,7 @@ public partial class BossTank : CharacterBody2D
 
 	protected void ApplyDamage(int damage, PlayerTank attacker = null)
 	{
+		if (damage <= 0 || IsDefeated) return;
 		CurrentHp = Math.Max(0, CurrentHp - damage);
 		EmitSignal(SignalName.BossHpChanged, BossName, CurrentHp, MaxHp);
 		QueueRedraw();

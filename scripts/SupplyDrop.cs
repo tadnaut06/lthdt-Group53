@@ -1,13 +1,6 @@
 using System;
+using BattleTank.Core.Models;
 using Godot;
-
-public enum SupplyRewardType
-{
-	Rage,
-	Heal,
-	RepairBase,
-	Overdrive
-}
 
 /// <summary>
 /// Hòm thính rơi từ trên trời xuống. Khi chạm đất, người chơi bắn nổ để rơi ra phần thưởng.
@@ -19,6 +12,16 @@ public partial class SupplyCrate : StaticBody2D
 
 	private float _fallTimer = FallDuration;
 	private bool _landed;
+	internal SavedSupply Capture() => new() { Crate = true, X = GlobalPosition.X, Y = GlobalPosition.Y,
+		Remaining = _fallTimer, RandomState = _rng.State };
+
+	internal void Restore(SavedSupply state)
+	{
+		_rng.State = state.RandomState;
+		_fallTimer = state.Remaining;
+		_landed = _fallTimer <= 0;
+		_collision.Disabled = !_landed;
+	}
 	private CollisionShape2D _collision;
 	private readonly RandomNumberGenerator _rng = new();
 
@@ -52,7 +55,8 @@ public partial class SupplyCrate : StaticBody2D
 
 	public void Hit(PlayerTank attacker = null)
 	{
-		if (!_landed) return;
+		// QueueFree only removes the crate at the end of the frame.
+		if (!_landed || IsQueuedForDeletion()) return;
 
 		var pickup = new SupplyPickup
 		{
@@ -95,11 +99,15 @@ public partial class SupplyCrate : StaticBody2D
 /// </summary>
 public partial class SupplyPickup : Area2D
 {
-	public SupplyRewardType Reward = SupplyRewardType.Heal;
+	public SupplyRewardType Reward { get; init; } = SupplyRewardType.Heal;
 	private float _lifeTimer = 18f;
+	internal SavedSupply Capture() => new() { Reward = (int)Reward, X = GlobalPosition.X,
+		Y = GlobalPosition.Y, Remaining = _lifeTimer };
+	internal void Restore(float remaining) => _lifeTimer = remaining;
 
 	public override void _Ready()
 	{
+		AddToGroup("supply_pickups");
 		var shape = new CollisionShape2D
 		{
 			Shape = new RectangleShape2D { Size = new Vector2(14f, 14f) }
@@ -122,15 +130,16 @@ public partial class SupplyPickup : Area2D
 
 	private void OnBodyEntered(Node2D body)
 	{
-		if (body is not PlayerTank player || player.IsDead) return;
-
-		ApplyReward(player);
+		if (IsQueuedForDeletion() || body is not PlayerTank player || player.IsDead) return;
+		// Claim it before any reward signals can trigger another pickup.
 		QueueFree();
+		ApplyReward(player);
 	}
 
 	private void ApplyReward(PlayerTank player)
 	{
 		(GetTree().GetFirstNodeInGroup("audio_manager") as AudioManager)?.PlayPickup();
+		(GetTree().GetFirstNodeInGroup("wave_manager") as WaveManager)?.NotifyPickup(player.PlayerId, Reward);
 		switch (Reward)
 		{
 			case SupplyRewardType.Rage:

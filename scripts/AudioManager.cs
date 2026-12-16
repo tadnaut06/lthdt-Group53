@@ -7,6 +7,8 @@ using Godot;
 public partial class AudioManager : Node
 {
 	private const int SampleRate = 22050;
+	private const string Preferences = "user://audio.cfg";
+	public int Volume { get; private set; } = 100;
 
 	public bool IsMuted { get; private set; }
 
@@ -20,6 +22,13 @@ public partial class AudioManager : Node
 	public override void _Ready()
 	{
 		ProcessMode = ProcessModeEnum.Always;
+		var preferences = new ConfigFile();
+		if (preferences.Load(Preferences) == Error.Ok)
+		{
+			Volume = Math.Clamp(preferences.GetValue("audio", "volume", 100).AsInt32(), 0, 100);
+			IsMuted = preferences.GetValue("audio", "muted", false).AsBool();
+		}
+		if (DisplayServer.GetName() == "headless") return;
 
 		_bgmPlayer = new AudioStreamPlayer { VolumeDb = -16f };
 		_sfxPlayer = new AudioStreamPlayer { VolumeDb = -8f };
@@ -33,12 +42,38 @@ public partial class AudioManager : Node
 
 		_bgmPlayer.Stream = BuildLoopingBgm();
 		_bgmPlayer.Play();
+		ApplyVolume();
 	}
 
 	public void ToggleMute()
 	{
 		IsMuted = !IsMuted;
-		_bgmPlayer.StreamPaused = IsMuted;
+		PersistVolume();
+	}
+
+	public void SetVolume(double value)
+	{
+		Volume = Math.Clamp((int)value, 0, 100);
+		PersistVolume();
+	}
+
+	private void PersistVolume()
+	{
+		ApplyVolume();
+		var preferences = new ConfigFile();
+		preferences.SetValue("audio", "volume", Volume);
+		preferences.SetValue("audio", "muted", IsMuted);
+		if (preferences.Save(Preferences) != Error.Ok) GD.PushWarning("Không lưu được âm lượng.");
+	}
+
+	private void ApplyVolume()
+	{
+		if (_bgmPlayer == null) return;
+		float db = Mathf.LinearToDb(Math.Max(1, Volume) / 100f);
+		_bgmPlayer.VolumeDb = -16f + db;
+		_sfxPlayer.VolumeDb = -8f + db;
+		_bgmPlayer.StreamPaused = IsMuted || Volume == 0;
+		if (IsMuted || Volume == 0) _sfxPlayer.Stop();
 	}
 
 	public void PlayShoot() => PlaySfx(_sfxShoot);
@@ -48,7 +83,7 @@ public partial class AudioManager : Node
 
 	private void PlaySfx(AudioStreamWav stream)
 	{
-		if (IsMuted || _sfxPlayer == null || stream == null) return;
+		if (IsMuted || Volume == 0 || _sfxPlayer == null || stream == null) return;
 		_sfxPlayer.Stream = stream;
 		_sfxPlayer.Play();
 	}

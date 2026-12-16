@@ -202,7 +202,13 @@ namespace BattleTank.Core.Entities
 		public float Speed { get; set; } = 350f;
 		public int Damage { get; set; } = 1;
 		public float MaxRange { get; set; } = 0f;
-		public float Traveled { get; private set; } = 0f;
+		public float Traveled { get; private set; }
+		public void RestoreDistance(float distance)
+		{
+			if (distance < 0 || !float.IsFinite(distance) || (MaxRange > 0 && distance >= MaxRange))
+				throw new System.ArgumentOutOfRangeException(nameof(distance));
+			Traveled = distance;
+		}
 		public bool FromPlayer { get; set; } = true;
 		public bool Active { get; set; } = false;
 

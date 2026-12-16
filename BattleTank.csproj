@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="src\**;tests\**" />
+    <Compile Include="tests\godot\CheckpointSmoke.cs" Condition="'$(Configuration)' == 'Debug'" />
     <EmbeddedResource Remove="src\**;tests\**" />
     <None Remove="src\**;tests\**" />
   </ItemGroup>
