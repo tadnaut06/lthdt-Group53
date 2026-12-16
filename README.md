@@ -1,5 +1,9 @@
 # Battle Tank · Nhóm 53
 
+[**⬇ Tải Battle Tank v1.1 cho Windows 64-bit (ZIP, 79 MB)**](https://github.com/tadnaut06/lthdt-Group53/releases/download/v1.1/BattleTank_Win64.zip) · [Xem bản phát hành](https://github.com/tadnaut06/lthdt-Group53/releases/tag/v1.1)
+
+Giải nén toàn bộ tệp ZIP, mở thư mục `BattleTank` rồi chạy `BattleTank.exe`. Không cần cài Godot hoặc .NET SDK.
+
 Game phòng thủ Đại Bàng theo thời gian thực trên Windows. Chơi đơn hoặc hai người chung bàn phím qua 10 đợt trên 7 bản đồ. Iron Crab xuất hiện ở đợt 5, Eagle Reaper ở đợt 10.
 
 ![Menu](docs/UI/main.png)
