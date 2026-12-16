@@ -9,7 +9,7 @@ godot --headless --script res://tests/godot/arenas.gd
 godot --headless --fixed-fps 60 --script res://tests/godot/enemy_pacing.gd
 ```
 
-xUnit đạt **60/60 lượt**. Phân theo lớp test, có 15 UnitTests, 10 GameplayTests, 8 BoundaryTests, 6 CheckpointTests, 6 IntegrationAndRegressionTests, 5 StorageRegressionTests, 5 WorldStorageTests và 5 ContractTests. Các bộ tham số được tính riêng. Ca FakeInputProvider cũ chỉ thử đối tượng giả. GameplayTests kiểm tra PlayerControls dùng trong game. Không quy toàn bộ số lượt thành unit test độc lập.
+xUnit đạt **69/69 lượt**. Phân theo lớp test, có 15 UnitTests, 14 GameplayTests, 8 BoundaryTests, 6 CheckpointTests, 6 IntegrationAndRegressionTests, 5 StorageRegressionTests, 10 WorldStorageTests và 5 ContractTests. Các bộ tham số được tính riêng. Ca FakeInputProvider cũ chỉ thử đối tượng giả. GameplayTests kiểm tra PlayerControls dùng trong game. Không quy toàn bộ số lượt thành unit test độc lập.
 
 | UC | Phân vùng và biên | Bằng chứng |
 |---|---|---|
@@ -20,7 +20,7 @@ xUnit đạt **60/60 lượt**. Phân theo lớp test, có 15 UnitTests, 10 Game
 |07|JSON hợp lệ, lỗi cú pháp, phần tử null, nghỉ giữa đợt|CheckpointTests, StorageRegressionTests và checkpoint.tscn đạt với mốc 0, 4, 5, 10|
 |08|Đồng điểm tại hạng 10, hai kho điểm tách biệt|BoundaryTests và IntegrationAndRegressionTests|
 
-**Thử cài lỗi**. Trong bản sao riêng thay đồng thời biên X của AABB từ `<` thành `<=` và điều kiện phát sự kiện chết từ `<= 0` thành `< 0`. Hai test TouchingEdgesAreNotAabbOverlap và ExactLethalHitEmitsOneDeathEvenAfterSecondContact thất bại, 58 ca còn lại đạt. Bản chính giữ nguyên. Đây là thử nghiệm tự động, mỗi người vẫn cần tự trình diễn debugger.
+**Thử cài lỗi trên bản 60 lượt trước PR #1**. Trong bản sao riêng thay đồng thời biên X của AABB từ `<` thành `<=` và điều kiện phát sự kiện chết từ `<= 0` thành `< 0`. Hai test TouchingEdgesAreNotAabbOverlap và ExactLethalHitEmitsOneDeathEvenAfterSecondContact thất bại, 58 ca còn lại đạt. Bản chính giữ nguyên. Đây là thử nghiệm tự động, mỗi người vẫn cần tự trình diễn debugger.
 
 ## Nhật ký lỗi
 
@@ -148,3 +148,29 @@ EP là phân vùng, BVA là kiểm tra biên và STATE là chuyển trạng thá
 |TC58|TV2|07|EP|`WorldStorageTests.RejectBrokenWorldBeforeEnteringScene(field: "missing")`|PASS|
 |TC59|TV2|07|EP|`WorldStorageTests.RejectBrokenWorldBeforeEnteringScene(field: "supply")`|PASS|
 |TC60|TV2|07|EP|`WorldStorageTests.SavingTwiceKeepsBothRevisions`|PASS|
+|TC61|TV2|05|BVA|`GameplayTests.LargestRegionKeepsExactlyTheReachableCells(width: 1, grid: "11011101", expected: "00011100")`|PASS|
+|TC62|TV2|05|BVA|`GameplayTests.LargestRegionKeepsExactlyTheReachableCells(width: 3, grid: "000010000", expected: "000010000")`|PASS|
+|TC63|TV2|05|BVA|`GameplayTests.LargestRegionKeepsExactlyTheReachableCells(width: 4, grid: "1111000111111000", expected: "1111000111111000")`|PASS|
+|TC64|TV2|05|BVA|`GameplayTests.LargestRegionKeepsExactlyTheReachableCells(width: 5, grid: "110110001100011", expected: "000110001100011")`|PASS|
+|TC65|TV2|07|EP|`WorldStorageTests.CorruptPrimaryStillAllowsExplicitBackupRecovery`|PASS|
+|TC66|TV2|07|EP|`WorldStorageTests.InconsistentCheckpointIsRejected(defect: "boss")`|PASS|
+|TC67|TV2|07|EP|`WorldStorageTests.InconsistentCheckpointIsRejected(defect: "party")`|PASS|
+|TC68|TV2|07|EP|`WorldStorageTests.InconsistentCheckpointIsRejected(defect: "role")`|PASS|
+|TC69|TV2|07|EP|`WorldStorageTests.InconsistentCheckpointIsRejected(defect: "timer")`|PASS|
+
+## Kiểm tra bổ sung cho các issue 2–7
+
+| Issue | Cách kiểm tra và kết quả | Giới hạn |
+|---|---|---|
+| #2 | Mỗi sân thử 4 loại lính trong 360 tick ở 60 Hz. Trước sửa có một lần đứng gần vị trí cũ 154 tick ở wave 3. Sau sửa, 3 lần chạy có thời gian chờ dài nhất lần lượt 71, 33 và 48 tick. | Vị trí ngẫu nhiên, tắt bắn. Ngưỡng cảnh báo là 120 tick trong bán kính 4 đơn vị. Cần quan sát thêm khi đông lính. |
+| #3 | TC61–64 kiểm tra một ô, vùng tách biệt, hành lang hẹp và lưới một cột. arenas.gd báo 0 lỗi trong 10 đợt. | BFS chỉ kiểm tra vùng liên thông. |
+| #4 | CheckBalance xác nhận số lính 10 đợt cả hai chế độ. HP hai boss là 42 và 112 khi chơi đơn, 60 và 160 khi chơi đôi. Kịch bản riêng gọi Die để kiểm tra chuyển đợt, cả hai tới Victory. Khi hai người cùng gục, trận chuyển sang GameOver. | Chưa đo khả năng thắng khi chơi thật. Giữ thông số cũ. |
+| #5 | TC65–69 kiểm tra bản dự phòng và dữ liệu sai ID, vai, thời gian, boss. Hai tiến trình Godot ghi và đọc lại thành công. | Thử thêm nút tải với Shift trên máy thứ hai. |
+| #6 | [Khi gục](UI/downed.png) và [khi đang cứu](UI/rescue.png). Ở 800 × 800, bảng giữa chiếm x từ 270 tới 526 và y từ 740 tới 790. Hai bảng người chơi kết thúc ở x 264 và bắt đầu ở x 536. | Chưa kiểm tra F11 trên các tỉ lệ màn hình khác. |
+| #7 | CheckSupplies kiểm tra hòm bị chạm nhiều lần, nhặt đồng thời, 4 loại thưởng, giới hạn HP và nộ, vật phẩm hết hạn, đồng đội gục chỉ nhận hồi máu. Hồi sinh trả lại 1 HP. | Cần xác nhận biểu tượng bằng mắt khi chơi. |
+
+Chạy phép thử di chuyển trong thư mục dự án bằng lệnh sau. Kết quả phụ thuộc vị trí sinh lính nên tách khỏi xUnit.
+
+```powershell
+godot --headless --fixed-fps 60 --script res://tests/godot/mobility.gd
+```

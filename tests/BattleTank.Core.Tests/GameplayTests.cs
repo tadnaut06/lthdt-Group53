@@ -13,6 +13,19 @@ namespace BattleTank.Core.Tests;
 
 public sealed class GameplayTests
 {
+	[Theory]
+	[InlineData(3, "000010000", "000010000")]
+	[InlineData(5, "110110001100011", "000110001100011")]
+	[InlineData(4, "1111000111111000", "1111000111111000")]
+	[InlineData(1, "11011101", "00011100")]
+	public void LargestRegionKeepsExactlyTheReachableCells(int width, string grid, string expected)
+	{
+		var open = Array.ConvertAll(grid.ToCharArray(), c => c == '1');
+		var region = GridConnectivity.LargestRegion(width, open);
+		Assert.Equal(expected, new string(Array.ConvertAll(region, cell => cell ? '1' : '0')));
+		Assert.Equal(grid, new string(Array.ConvertAll(open, cell => cell ? '1' : '0')));
+	}
+
 	[Fact]
 	public void MovementAndActionsStayWithTheirPlayer()
 	{
@@ -155,6 +168,41 @@ public sealed class WorldStorageTests : IDisposable
 			case "flight": state.Flights[0].Distance = 20; break;
 			case "supply": state.Supplies[0].Reward = 4; break;
 			case "missing": state.Supplies = null; break;
+		}
+		_storage.SaveGame(state, _path);
+		Assert.Throws<SaveCorruptedException>(() => _storage.LoadGame(_path));
+	}
+
+	[Fact]
+	public void CorruptPrimaryStillAllowsExplicitBackupRecovery()
+	{
+		var slot = new SaveSlot(_storage, _path);
+		var state = Snapshot();
+		state.Score = 450;
+		slot.Write(state);
+		state.Score = 850;
+		slot.Write(state);
+		File.WriteAllText(_path, "{");
+
+		Assert.Throws<SaveCorruptedException>(() => slot.Read());
+		Assert.Equal(450, slot.Read(previous: true).Score);
+		Assert.Equal("{", File.ReadAllText(_path));
+	}
+
+	[Theory]
+	[InlineData("party")]
+	[InlineData("timer")]
+	[InlineData("role")]
+	[InlineData("boss")]
+	public void InconsistentCheckpointIsRejected(string defect)
+	{
+		var state = Snapshot();
+		switch (defect)
+		{
+			case "party": state.Players[0].PlayerId = 2; break;
+			case "timer": state.ElapsedSeconds = -1; break;
+			case "role": state.Player1Role = (CoreTankRole)777; break;
+			case "boss": state.CurrentWave = 3; state.Boss = new SavedBossDTO { Hp = 1, MaxHp = 3 }; break;
 		}
 		_storage.SaveGame(state, _path);
 		Assert.Throws<SaveCorruptedException>(() => _storage.LoadGame(_path));

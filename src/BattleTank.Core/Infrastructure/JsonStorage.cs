@@ -21,6 +21,11 @@ namespace BattleTank.Core.Infrastructure
 		{
 			if (dto.Version < 3)
 				return dto.BrickCells == null && dto.Supplies == null && dto.Flights == null;
+			if (!Enum.IsDefined(dto.Player1Role) || !Enum.IsDefined(dto.Player2Role)
+				|| !dto.Players.Any(p => p?.PlayerId == 1)
+				|| dto.Score < 0 || dto.ElapsedSeconds < 0 || dto.TotalKills < 0 || dto.BossesDefeated < 0
+				|| (dto.Boss != null && (dto.IsIntermission || dto.CurrentWave is not (5 or 10))))
+				return false;
 			return dto.BrickCells is { Count: <= 1024 } && dto.BrickCells.All(i => i >= 0 && i < 1024)
 				&& dto.Supplies is { Count: <= 256 } && dto.Supplies.All(s => s != null
 					&& s.Reward is >= 0 and <= 3 && s.Remaining >= 0 && s.Remaining <= (s.Crate ? 1.1f : 18f))

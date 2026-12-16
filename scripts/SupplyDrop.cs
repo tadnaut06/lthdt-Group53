@@ -131,6 +131,7 @@ public partial class SupplyPickup : Area2D
 	private void OnBodyEntered(Node2D body)
 	{
 		if (IsQueuedForDeletion() || body is not PlayerTank player || player.IsDead) return;
+		if (player.IsDowned && Reward != SupplyRewardType.Heal) return;
 		// Claim it before any reward signals can trigger another pickup.
 		QueueFree();
 		ApplyReward(player);

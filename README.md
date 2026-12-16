@@ -42,7 +42,7 @@ Trong trận, nhấn Esc hoặc P để lưu. Trên menu, rê chuột qua nút t
 Bản lưu v3 ghi trạng thái người chơi và căn cứ, gạch, lính, boss, đạn, hòm và vật phẩm. Bộ đếm và trạng thái ngẫu nhiên của các hệ thống chính đi cùng bản lưu. Game vẫn đọc v1 và v2 theo các trường từng phiên bản có. Các hiệu ứng hình ảnh tức thời và thứ tự va chạm của engine có thể khác sau khi tải.
 
 - [Thông số cân bằng và định dạng dữ liệu](docs/DU_LIEU.md)
-- [Ma trận 60 lượt kiểm thử và báo cáo hiệu năng](docs/KIEM_THU.md)
+- [Ma trận 69 lượt kiểm thử và báo cáo hiệu năng](docs/KIEM_THU.md)
 - [Biểu mẫu chơi thử chéo](docs/PLAYTEST.csv)
 
 Video minh họa tự động chọn đợt và dựng một số tình huống để giới thiệu chức năng. Video và bản Windows nằm ngoài Git, cần đính kèm riêng khi phát hành.

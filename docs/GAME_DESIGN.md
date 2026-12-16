@@ -56,7 +56,7 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 
 ### Cơ chế Nộ & Hồi sinh
 - **Nộ (`CurrentRage` 0 → 100):** hạ 1 lính thường `+25 Nộ`; bắn trúng Boss (tuỳ lượng sát thương).
-- **Trạng thái Gục (`IsDowned` — chỉ ở Co-op):** khi `HP = 0`, xe chuyển xám, không di chuyển được trong `15s`. Đồng đội đứng trong phạm vi `32 px` liên tục `3.0s` sẽ hồi sinh với `HP` đầy. Hết `15s` không ai cứu sẽ tử trận (`IsDead`).
+- **Trạng thái Gục (`IsDowned` — chỉ ở Co-op):** khi `HP = 0`, xe chuyển xám, không di chuyển được trong `15s`. Đồng đội đứng trong phạm vi `32 px` liên tục `3.0s` sẽ hồi sinh với `1 HP`. Hết `15s` không ai cứu sẽ tử trận (`IsDead`).
 - **Chế độ Single Player:** khi `HP = 0` sẽ tử trận ngay (`DiePermanently()`).
 
 ---
