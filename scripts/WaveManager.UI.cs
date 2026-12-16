@@ -481,7 +481,8 @@ public partial class WaveManager
 
 		_rescuePanel = new PanelContainer { Visible = false, Position = new Vector2(270, _viewportSize.Y - 60) };
 		_rescuePanel.AddThemeStyleboxOverride("panel", MakePanelBox(hudBg, ColGreen, 2, 3, 8, 4));
-		var stack = new VBoxContainer { CustomMinimumSize = new Vector2(244, 0) };
+		var stack = new VBoxContainer { CustomMinimumSize = new Vector2(240, 0) };
+		stack.AddThemeConstantOverride("separation", 1);
 		_rescueTitle = MakeLabel("", 13, ColOnCrimsonContainer, FontKind.MonoBold);
 		_rescueDetail = MakeLabel("", 12, ColGreen, FontKind.MonoBold);
 		_rescueProgress = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 7) };
@@ -1752,10 +1753,10 @@ public partial class WaveManager
 		_rescuePanel.Visible = !GameConfig.IsSinglePlayer && down != null && State == GameState.WaveActive;
 		if (_rescuePanel.Visible)
 		{
-			_rescueTitle.Text = $"P{down.PlayerId} ĐANG GỤC (CẦU CỨU)   {down.CurrentDownedTimer:0.0}s";
+			_rescueTitle.Text = $"P{down.PlayerId} ĐANG GỤC  {down.CurrentDownedTimer:0.0}s";
 			_rescueDetail.Text = down.ReviveProgress > 0
-				? $"P{3 - down.PlayerId} ĐANG HỒI SINH  {down.ReviveProgress:0.0} / {down.ReviveTimeRequired:0.0}s"
-				: $"P{3 - down.PlayerId} ĐẾN GẦN (≤{down.ReviveDistance:0} PX) • GIỮ {down.ReviveTimeRequired:0.0}s";
+				? $"P{3 - down.PlayerId} ĐANG CỨU  {down.ReviveProgress:0.0} / {down.ReviveTimeRequired:0.0}s"
+				: $"P{3 - down.PlayerId} ĐẾN GẦN ≤{down.ReviveDistance:0} PX TRONG {down.ReviveTimeRequired:0.0}s";
 			_rescueProgress.MaxValue = down.ReviveTimeRequired;
 			_rescueProgress.Value = down.ReviveProgress;
 		}

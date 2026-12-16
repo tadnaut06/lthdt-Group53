@@ -531,13 +531,13 @@ public partial class WaveManager : Node
 
 		var alive = new List<bool>(players.Count);
 		foreach (Node node in players)
-			if (node is PlayerTank p) alive.Add(!p.IsDead);
+			if (node is PlayerTank p) alive.Add(!p.IsDead && !p.IsDowned);
 
 		if (_ruleEngine.EvaluateDefeat(false, alive))
 		{
 			TriggerGameOver(GameConfig.IsSinglePlayer
 				? "NGƯỜI CHƠI ĐÃ TỬ TRẬN!"
-				: "CẢ 2 NGƯỜI CHƠI ĐÃ TỬ TRẬN!");
+				: "CẢ ĐỘI ĐÃ BỊ HẠ!");
 		}
 	}
 

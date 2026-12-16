@@ -36,6 +36,7 @@ public partial class EnemyTank : CharacterBody2D, IEnemyTarget
 	internal const string ShotGroup = "regular_enemy_shots";
 	private WaveManager _manager;
 	private double _stuckTimer;
+	private readonly bool[] _clearDirs = new bool[4];
 	private Vector2 _lastPos;
 	private Sprite2D _sprite;
 	private TileMapLayer _tileMap;
@@ -107,7 +108,7 @@ public partial class EnemyTank : CharacterBody2D, IEnemyTarget
 		_changeTimer -= delta;
 		if (collided || stuck)
 		{
-			PickDirection(avoidCurrent: true);
+			PickDirection(avoidCurrent: true, recovering: stuck);
 		}
 		else if (_changeTimer <= 0)
 		{
@@ -118,7 +119,7 @@ public partial class EnemyTank : CharacterBody2D, IEnemyTarget
 		if (_shootTimer <= 0)
 		{
 			// Stagger retries so a group becoming ready together cannot fire as a burst.
-			if (_manager != null && !_manager.TryReserveEnemyShot())
+			if (BulletScene == null || (_manager != null && !_manager.TryReserveEnemyShot()))
 			{
 				_shootTimer = _rng.RandfRange(0.12f, 0.32f);
 				return;
@@ -130,13 +131,28 @@ public partial class EnemyTank : CharacterBody2D, IEnemyTarget
 		}
 	}
 
-	private void PickDirection(bool avoidCurrent)
+	private bool ProbeDirections(float distance, bool avoidCurrent)
 	{
-		bool[] clearDirs = new bool[Dirs.Length];
+		bool any = false;
 		for (int i = 0; i < Dirs.Length; i++)
 		{
-			bool blocked = (avoidCurrent && Dirs[i] == _dir) || TestMove(GlobalTransform, Dirs[i] * 6f);
-			clearDirs[i] = !blocked;
+			_clearDirs[i] = !(avoidCurrent && Dirs[i] == _dir)
+				&& !TestMove(GlobalTransform, Dirs[i] * distance);
+			any |= _clearDirs[i];
+		}
+		return any;
+	}
+
+	private void PickDirection(bool avoidCurrent, bool recovering = false)
+	{
+		// Prefer a full tile of clearance at corners. A shorter move can still
+		// line up the hull with the only exit in a narrow passage.
+		if (!ProbeDirections(avoidCurrent ? MapDesigner.TileSize : 6f, avoidCurrent)
+			&& !ProbeDirections(6f, avoidCurrent)
+			&& !ProbeDirections(1f, false))
+		{
+			_changeTimer = 0.1;
+			return;
 		}
 
 		Vec2? playerPos = FindNearestAlivePlayerPos();
@@ -146,7 +162,15 @@ public partial class EnemyTank : CharacterBody2D, IEnemyTarget
 
 		Vec2 selfPos = new(GlobalPosition.X, GlobalPosition.Y);
 		Vec2 current = new(_dir.X, _dir.Y);
-		Vec2 chosen = Strategy.ChooseDirection(selfPos, current, playerPos, basePos, clearDirs, _rng.RandfRange(-1.1f, 1.1f));
+		Vec2 chosen = Strategy.ChooseDirection(selfPos, current, playerPos, basePos, _clearDirs, _rng.RandfRange(-1.1f, 1.1f));
+		if (recovering)
+		{
+			// Break repeated left/right oscillation without overriding routine AI.
+			int available = 0;
+			for (int i = 0; i < _clearDirs.Length; i++)
+				if (_clearDirs[i] && _rng.RandiRange(1, ++available) == 1)
+					chosen = new Vec2(Dirs[i].X, Dirs[i].Y);
+		}
 
 		_dir = new Vector2(chosen.X, chosen.Y);
 		if (_sprite != null)

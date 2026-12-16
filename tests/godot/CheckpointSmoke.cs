@@ -17,6 +17,7 @@ public partial class CheckpointSmoke : Node
 			}
 			foreach (int wave in new[] { 0, 4, 5, 10 })
 				await Check(wave);
+			CheckBalance();
 			await CheckSupplies();
 			await CheckWorld(writeOnly: OS.GetCmdlineUserArgs().Contains("--write-world"));
 			GD.Print("Checkpoint smoke tests passed");
@@ -92,6 +93,33 @@ public partial class CheckpointSmoke : Node
 		}
 	}
 
+	private void CheckBalance()
+	{
+		var levels = BattleTank.Core.Infrastructure.JsonConfigLoader.LoadLevels(GameConfig.LevelsPath);
+		var packed = GD.Load<PackedScene>("res://scenes/main.tscn");
+		foreach (bool solo in new[] { true, false })
+		{
+			GameConfig.ModeSelected = true;
+			GameConfig.PendingLoadSave = null;
+			GameConfig.IsSinglePlayer = solo;
+			var scene = packed.Instantiate();
+			AddChild(scene);
+			var manager = (WaveManager)GetTree().GetFirstNodeInGroup("wave_manager");
+			foreach (var level in levels.OrderBy(l => l.Wave))
+			{
+				manager.Call("StartWave", level.Wave);
+				var boss = scene.GetChildren().OfType<BossTank>().SingleOrDefault();
+				int expected = level.Wave switch { 5 => solo ? 42 : 60, 10 => solo ? 112 : 160, _ => 0 };
+				if ((boss?.CurrentHp ?? 0) != expected ||
+					manager.EnemiesRemainingToSpawn != (solo ? level.SingleEnemyCount : level.CoopEnemyCount))
+					throw new Exception($"Wave setup mismatch {level.Wave}, solo={solo}");
+				boss?.Free();
+			}
+			scene.Free();
+		}
+		GD.Print("Wave setup passed for both modes");
+	}
+
 	private async System.Threading.Tasks.Task CheckSupplies()
 	{
 		GameConfig.IsSinglePlayer = false;
@@ -126,6 +154,28 @@ public partial class CheckpointSmoke : Node
 				|| p2.CurrentHp != 1 || p2.CurrentRage != 0 || p2.OverdriveRemaining != 0)
 				throw new Exception($"Incorrect or duplicate pickup: {reward}");
 		}
+		var expired = new SupplyPickup { Reward = SupplyRewardType.Rage };
+		scene.AddChild(expired);
+		expired._PhysicsProcess(18.1);
+		expired.EmitSignal(Area2D.SignalName.BodyEntered, p2);
+		if (!expired.IsQueuedForDeletion() || p2.CurrentRage != 0) throw new Exception("Expired supply claimed");
+
+		p1.TakeDamage(99);
+		var boost = new SupplyPickup { Reward = SupplyRewardType.Overdrive };
+		scene.AddChild(boost);
+		boost.EmitSignal(Area2D.SignalName.BodyEntered, p1);
+		if (!p1.IsDowned || boost.IsQueuedForDeletion()) throw new Exception("Downed player consumed boost");
+		boost.EmitSignal(Area2D.SignalName.BodyEntered, p2);
+		if (p2.OverdriveRemaining != 6) throw new Exception("Second player missed boost");
+		var heal = new SupplyPickup { Reward = SupplyRewardType.Heal };
+		scene.AddChild(heal);
+		heal.EmitSignal(Area2D.SignalName.BodyEntered, p1);
+		if (p1.IsDowned || p1.CurrentHp != 1) throw new Exception("Heal failed to revive");
+		p1.AddRage(99);
+		p1.AddRage(50);
+		p1.Heal(2);
+		p1.Heal(2);
+		if (p1.CurrentRage != 100 || p1.CurrentHp != p1.MaxHp) throw new Exception("Supply cap exceeded");
 		scene.Free();
 		GD.Print("Supply tests passed");
 	}
