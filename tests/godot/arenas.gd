@@ -1,6 +1,7 @@
 extends SceneTree
 
 # Run with godot --headless --script res://tests/godot/arenas.gd
+var stress := "--stress" in OS.get_cmdline_user_args()
 var failures := 0
 var tiles: TileMapLayer
 
@@ -55,12 +56,35 @@ func run():
 		check_routes(wave)
 		var positions := {}
 		var count = manager.get("EnemiesRemainingToSpawn")
+		var limit: int = manager.get("ActiveEnemyLimit")
+		check(limit > 0, "Invalid active enemy limit")
+		if limit <= 0: break
+		var regular := []
 		for i in range(count):
+			# Retire a regular unit at the cap. Keep the boss alive.
+			if not stress and get_nodes_in_group("enemies").size() >= limit:
+				if regular.is_empty():
+					check(false, "No room for a regular enemy")
+					break
+				regular.pop_front().free()
 			var previous = get_nodes_in_group("enemies")
 			manager.call("SpawnEnemy")
 			var current = get_nodes_in_group("enemies")
+			if stress and current.size() == previous.size():
+				# Saturation is allowed only if the queue is intact and can resume.
+				check(manager.get("EnemiesRemainingToSpawn") == count - i, "Blocked spawn consumed queue")
+				print("Wave ", wave, ": saturated at ", previous.size(), " enemies")
+				if not regular.is_empty():
+					regular.pop_front().free()
+					previous = get_nodes_in_group("enemies")
+					manager.call("SpawnEnemy")
+					current = get_nodes_in_group("enemies")
 			check(current.size() == previous.size()+1, "Wave %d: missed spawn" % wave)
 			if current.size() == previous.size(): break
+			regular.append(current.back())
+			if not stress:
+				check(current.size() <= limit, "Active cap exceeded")
+			check(manager.get("EnemiesRemainingToSpawn") == count - i - 1, "Queue mismatch")
 			var point = current.back().global_position
 			positions[point] = true
 			check(tiles.get_cell_source_id(tiles.local_to_map(point)) == -1, "Blocked spawn")
@@ -69,6 +93,7 @@ func run():
 			for other in previous:
 				check(point.distance_to(other.global_position) >= 48, "Spawn near enemy")
 			check(point.distance_to(game.get_node("EagleBase").global_position) >= 160, "Spawn near base")
+		check(manager.get("EnemiesRemainingToSpawn") == 0, "Wave queue not drained")
 		print("Wave ", wave, ": ", positions.size(), " distinct enemy spawns")
 	for x in range(13,18):
 		for y in range(26,28):

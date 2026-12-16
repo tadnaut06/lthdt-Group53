@@ -49,6 +49,7 @@ public partial class WaveManager : Node
 	private GameState _stateBeforePause = GameState.WaveActive;
 	public int CurrentWave { get; private set; } = 0;
 	public int EnemiesRemainingToSpawn { get; private set; }
+	public int ActiveEnemyLimit => IsBossWave(CurrentWave) ? 4 : MaxActiveEnemies;
 	public int ActiveEnemyCount => GetTree().GetNodeCountInGroup("enemies");
 
 	private float _stateTimer = 3.0f;
@@ -308,8 +309,7 @@ public partial class WaveManager : Node
 		else if (State == GameState.WaveActive)
 		{
 			_spawnTimer -= (float)delta;
-			int maxActive = IsBossWave(CurrentWave) ? 4 : MaxActiveEnemies;
-			if (_spawnTimer <= 0 && EnemiesRemainingToSpawn > 0 && ActiveEnemyCount < maxActive)
+			if (_spawnTimer <= 0 && EnemiesRemainingToSpawn > 0 && ActiveEnemyCount < ActiveEnemyLimit)
 			{
 				SpawnEnemy();
 				_spawnTimer = _waveInterval;
@@ -594,7 +594,7 @@ public partial class WaveManager : Node
 			_slot.Write(dto);
 			ShowMenuNotice("// ĐÃ LƯU TRẠNG THÁI → Data/saves/save_slot_1.json", ColGreen);
 		}
-		catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+		catch (Exception ex) when (ex is SaveCorruptedException or System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
 		{
 			GD.PrintErr($"[Save] {ex.Message}");
 			ShowMenuNotice("LỖI LƯU GAME!", ColCrimson);

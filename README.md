@@ -50,9 +50,11 @@ Import `project.godot` trong Godot .NET, chờ nhập tài nguyên, bấm Build 
 
 ## Đọc và kiểm chứng
 
+Các lệnh trên kiểm tra mã nguồn hiện tại. Nếu chạy bản đóng gói, hãy đối chiếu tag phát hành với phiên bản mã nguồn trước khi so sánh kết quả.
+
 - [Thiết kế, điều khiển, hình ảnh từng sân](docs/GAME_DESIGN.md)
 - [Use case, thuật toán, UML và mẫu thiết kế](docs/PHAN_TICH.md)
-- [Ma trận 78 lượt kiểm thử, nhật ký lỗi và hiệu năng](docs/KIEM_THU.md)
+- [Ma trận 81 lượt kiểm thử, nhật ký lỗi và hiệu năng](docs/KIEM_THU.md)
 - `scenes` chứa scene Godot, `scripts` điều phối và hiển thị, `src/BattleTank.Core` chứa luật và lưu trữ, `tests` chứa xUnit và kiểm tra Godot.
 
 ## Lưu trận và khôi phục

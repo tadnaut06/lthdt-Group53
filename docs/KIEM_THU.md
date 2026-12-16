@@ -9,7 +9,7 @@ godot --headless --script res://tests/godot/arenas.gd
 godot --headless --fixed-fps 60 --script res://tests/godot/enemy_pacing.gd
 ```
 
-xUnit đạt **78/78 lượt**. Phân theo lớp test, có 15 UnitTests, 14 GameplayTests, 8 BoundaryTests, 6 CheckpointTests, 6 IntegrationAndRegressionTests, 5 StorageRegressionTests, 10 WorldStorageTests, 5 ContractTests, 5 PlayerChaserTests và 4 EnemyRecoveryTests. Các bộ tham số được tính riêng. Ca FakeInputProvider cũ chỉ thử đối tượng giả. GameplayTests kiểm tra PlayerControls dùng trong game. Không quy toàn bộ số lượt thành unit test độc lập.
+xUnit đạt **81/81 lượt**. Phân theo lớp test, có 15 UnitTests, 14 GameplayTests, 8 BoundaryTests, 6 CheckpointTests, 6 IntegrationAndRegressionTests, 8 StorageRegressionTests, 10 WorldStorageTests, 5 ContractTests, 5 PlayerChaserTests và 4 EnemyRecoveryTests. Các bộ tham số được tính riêng. Ca FakeInputProvider cũ chỉ thử đối tượng giả. GameplayTests kiểm tra PlayerControls dùng trong game. Không quy toàn bộ số lượt thành unit test độc lập.
 
 | UC | Phân vùng và biên | Bằng chứng |
 |---|---|---|
@@ -182,6 +182,9 @@ EP là phân vùng, BVA là kiểm tra biên và STATE là chuyển trạng thá
 |TC76|TV2|05|EP|`EnemyRecoveryTests.RecoveryPrefersRightOverReverse`|PASS|
 |TC77|TV2|05|EP|`EnemyRecoveryTests.RecoveryReversesAtDeadEnd`|PASS|
 |TC78|TV2|05|EP|`EnemyRecoveryTests.RecoveryChoosesHorizontalWhenBothSidesAreOpen`|PASS|
+|TC79|TV1|01|BVA|`StorageRegressionTests.RejectOverflowingRoleStats` · speed = 1e50|PASS|
+|TC80|TV1|01|BVA|`StorageRegressionTests.RejectOverflowingRoleStats` · shootCooldown = 1e999|PASS|
+|TC81|TV2|05|BVA|`StorageRegressionTests.RejectOverflowingWaveInterval` · spawnInterval = 1e50|PASS|
 
 ## Kiểm tra bổ sung cho các issue 2–7
 
@@ -209,3 +212,20 @@ Từ bản sao sạch của mã 74cfc35 đã chuẩn hóa thụt dòng, build .N
 godot --headless res://tests/godot/checkpoint.tscn -- --write-world
 godot --headless res://tests/godot/checkpoint.tscn -- --read-world
 ```
+
+
+## Xác minh sau đợt rà soát c21a024
+
+- Bản cũ có 78 lượt. TC79–81 bổ sung đầu vào JSON hợp lệ về cú pháp nhưng quá lớn cho float hoặc double. GameJson kiểm tra tính hữu hạn khi đọc cả cấu hình lẫn bản lưu. Khi lưu ở menu, WaveManager cũng xử lý SaveCorruptedException nếu không thể đọc bản cũ.
+- Trước sửa, bài kiểm tra dồn toàn bộ địch lên sân báo thiếu một lượt sinh ở wave 8 trong một trên bốn lần chạy. Bài mặc định hiện dùng ActiveEnemyLimit của game và cho một lính thường rời sân khi chạm giới hạn. Bài thử tải riêng vẫn yêu cầu sinh cả đợt. Khi hết chỗ, hàng đợi phải giữ nguyên và việc sinh lính phải tiếp tục sau khi giải phóng chỗ.
+- Cả hai bài sân đều đạt trong lần kiểm tra sau sửa. Godot ghi và đọc lại đợt 5 ở hai tiến trình thành công. Nhịp bắn đo được 23 phát, đỉnh 4, khoảng cách tối thiểu 11 tick. Kiểm tra di chuyển ghi 0 lần kẹt, chờ dài nhất 41 tick. Đây là kết quả từng lượt, vị trí sinh có ngẫu nhiên.
+
+```powershell
+godot --headless --script res://tests/godot/arenas.gd
+godot --headless --script res://tests/godot/arenas.gd -- --stress
+godot --audio-driver Dummy --script res://tests/godot/performance.gd
+```
+
+### Đo lại hiệu năng trên bản c21a024
+
+Hai lượt chạy trên Windows với Intel UHD lần lượt đạt 16,9 FPS và 53,5 FPS. Thời gian khung hình p95 tương ứng 190,38 ms và 37,178 ms. Lần thứ hai chạy riêng. Sau 20 chu kỳ, cả hai lần đều còn một node. Mã thoát của bài này kiểm tra số node, không xác nhận mức FPS. Cần đo lại khi chơi thật trên máy trình diễn.

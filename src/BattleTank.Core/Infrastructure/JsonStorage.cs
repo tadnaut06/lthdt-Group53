@@ -10,7 +10,7 @@ using BattleTank.Core.Models;
 
 namespace BattleTank.Core.Infrastructure
 {
-	public sealed class JsonSaveStorage : ISaveStorage
+	internal static class GameJson
 	{
 		// Valid JSON numbers can overflow the target type (for example 1e999).
 		private sealed class FiniteNumber<T> : JsonConverter<T> where T : struct, System.Numerics.IFloatingPointIeee754<T>
@@ -25,13 +25,16 @@ namespace BattleTank.Core.Infrastructure
 				JsonSerializer.Serialize(writer, value, JsonSerializerOptions.Default);
 		}
 
-		private static readonly JsonSerializerOptions JsonOpts = new()
+		internal static readonly JsonSerializerOptions Options = new()
 		{
 			Converters = { new FiniteNumber<float>(), new FiniteNumber<double>() },
 			WriteIndented = true,
 			PropertyNameCaseInsensitive = true
 		};
+	}
 
+	public sealed class JsonSaveStorage : ISaveStorage
+	{
 		private static bool ValidWorld(SaveGameDTO dto)
 		{
 			if (dto.Version < 3)
@@ -85,7 +88,7 @@ namespace BattleTank.Core.Infrastructure
 				}
 			}
 			dto.SavedAtUtc = DateTime.UtcNow;
-			WriteAtomic(slotPath, JsonSerializer.Serialize(dto, JsonOpts), rotateBackup);
+			WriteAtomic(slotPath, JsonSerializer.Serialize(dto, GameJson.Options), rotateBackup);
 		}
 
 		public SaveGameDTO LoadGame(string slotPath)
@@ -96,7 +99,7 @@ namespace BattleTank.Core.Infrastructure
 			try
 			{
 				string json = File.ReadAllText(slotPath);
-				var dto = JsonSerializer.Deserialize<SaveGameDTO>(json, JsonOpts);
+				var dto = JsonSerializer.Deserialize<SaveGameDTO>(json, GameJson.Options);
 				if (dto == null || dto.CurrentWave < (dto.IsIntermission ? 0 : 1)
 					|| dto.CurrentWave > (dto.IsIntermission ? 9 : 10) || dto.Players == null || dto.Players.Count == 0
 					|| dto.SpawnIndex < 0 || dto.Boss is { Hp: <= 0 } || dto.Boss?.Hp > dto.Boss?.MaxHp
@@ -131,7 +134,7 @@ namespace BattleTank.Core.Infrastructure
 			try
 			{
 				string json = File.ReadAllText(path);
-				var entries = JsonSerializer.Deserialize<List<HighScoreEntry>>(json, JsonOpts);
+				var entries = JsonSerializer.Deserialize<List<HighScoreEntry>>(json, GameJson.Options);
 				if (entries == null || entries.Any(e => e == null || e.Score < 0))
 					throw new SaveCorruptedException("Bảng điểm không hợp lệ.");
 				return entries;
@@ -150,17 +153,12 @@ namespace BattleTank.Core.Infrastructure
 
 			var top = Rules.Leaderboard.Rank(entries ?? new List<HighScoreEntry>());
 
-			WriteAtomic(path, JsonSerializer.Serialize(top, JsonOpts));
+			WriteAtomic(path, JsonSerializer.Serialize(top, GameJson.Options));
 		}
 	}
 
 	public static class JsonConfigLoader
 	{
-		private static readonly JsonSerializerOptions JsonOpts = new()
-		{
-			PropertyNameCaseInsensitive = true
-		};
-
 		private static bool ValidRole(RoleStatsConfig role) =>
 			role != null && role.MaxHp > 0 && role.Speed > 0 && role.ShootCooldown > 0
 			&& role.BulletDamage > 0 && role.BulletSpeed > 0 && role.SkillDuration > 0;
@@ -173,7 +171,7 @@ namespace BattleTank.Core.Infrastructure
 			try
 			{
 				string json = File.ReadAllText(path);
-				var cfg = JsonSerializer.Deserialize<GameBalanceConfig>(json, JsonOpts);
+				var cfg = JsonSerializer.Deserialize<GameBalanceConfig>(json, GameJson.Options);
 				if (cfg == null || cfg.BaseMaxHp <= 0 || !ValidRole(cfg.Sniper) || !ValidRole(cfg.Tanker)
 					|| cfg.MiniBossHp < 1 || cfg.FinalBossHp < 1 || cfg.MiniBossSpeed <= 0 || cfg.FinalBossSpeed <= 0
 					|| cfg.EnemyBaseHp <= 0 || cfg.EnemyBaseSpeed <= 0)
@@ -194,7 +192,7 @@ namespace BattleTank.Core.Infrastructure
 			try
 			{
 				string json = File.ReadAllText(path);
-				var levels = JsonSerializer.Deserialize<List<LevelConfig>>(json, JsonOpts);
+				var levels = JsonSerializer.Deserialize<List<LevelConfig>>(json, GameJson.Options);
 				if (levels == null || levels.Count != 10 || levels.Any(l => l == null)
 					|| levels.Select(l => l.Wave).Distinct().Count() != 10)
 					throw new InvalidLevelDataException("Cần đủ 10 wave, không trùng số.");

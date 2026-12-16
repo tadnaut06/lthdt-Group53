@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using BattleTank.Core.AI;
 using BattleTank.Core.Entities;
 using BattleTank.Core.Exceptions;
@@ -126,6 +127,42 @@ public class StorageRegressionTests
 		{
 			File.WriteAllText(path, "{\"sniper\":null}");
 			Assert.Throws<InvalidLevelDataException>(() => JsonConfigLoader.LoadBalanceConfig(path));
+		}
+		finally { File.Delete(path); }
+	}
+
+	[Theory]
+	[InlineData("speed", "1e50")]
+	[InlineData("shootCooldown", "1e999")]
+	public void RejectOverflowingRoleStats(string field, string overflow)
+	{
+		var path = Path.GetTempFileName();
+		try
+		{
+			File.WriteAllText(path, "{\"sniper\":{\"" + field + "\":" + overflow + "}}");
+			var error = Assert.Throws<InvalidLevelDataException>(() => JsonConfigLoader.LoadBalanceConfig(path));
+			Assert.IsType<System.Text.Json.JsonException>(error.InnerException);
+		}
+		finally { File.Delete(path); }
+	}
+
+	[Fact]
+	public void RejectOverflowingWaveInterval()
+	{
+		var path = Path.GetTempFileName();
+		try
+		{
+			var levels = Enumerable.Range(1, 10).Select(wave => new LevelConfig
+			{
+				Wave = wave, SingleEnemyCount = 1, CoopEnemyCount = 2,
+				IsBossWave = wave is 5 or 10, IsFinalBoss = wave == 10
+			});
+			var json = System.Text.Json.JsonSerializer.Serialize(levels);
+			File.WriteAllText(path, json);
+			Assert.Equal(10, JsonConfigLoader.LoadLevels(path).Count);
+			File.WriteAllText(path, json.Replace("1.25", "1e50"));
+			var error = Assert.Throws<InvalidLevelDataException>(() => JsonConfigLoader.LoadLevels(path));
+			Assert.IsType<System.Text.Json.JsonException>(error.InnerException);
 		}
 		finally { File.Delete(path); }
 	}

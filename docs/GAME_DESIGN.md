@@ -5,7 +5,7 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 ---
 
 ## 1. Tổng quan kỹ thuật & Khung hình
-- **Engine:** Godot 4.7 (.NET 8.0 / C#), trình kết xuất GL Compatibility.
+- **Engine:** Godot 4.7.2 (.NET 8.0 / C#), trình kết xuất GL Compatibility.
 - **Kích thước khung nhìn và cửa sổ mặc định:** `800 x 800 px`, phóng theo bội số nguyên.
 - **Kích thước bản đồ chiến đấu:** `32 x 32` ô, mỗi ô `16 x 16 px` → `512 x 512 px`.
 - **Camera2D:** đặt tại tâm `(256, 256)`, `zoom = 1.3125` cho sân `672 x 672` trong cửa sổ `800 x 800`, chừa hai dải HUD cao 64 px.
@@ -25,12 +25,12 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
   └── ✕ EXIT ──► Thoát game
 ```
 
-### Các thành phần HUD trong trận (`WaveManager.cs`)
+### Các thành phần HUD trong trận (`WaveManager.UI.cs`)
 1. **Dải trên sân (`_infoLabel`):** `WAVE: X/10 | QUÁI CÒN: Y | ĐẠI BÀNG: HP/10HP`
 2. **Dòng thứ hai phía trên sân (`_bossHudBar`):** Thanh chữ máu Boss (`IRON CRAB: 60/60 HP`, chỉ hiện khi có Boss).
-3. **Góc dưới trái (`_p1Label`):** Trạng thái P1 (`P1 (WASD) [Role]: HP/MaxHP | Nộ % / SKILL SẴN (E) / SKILL ĐANG BẬT! / CẦU CỨU / TỬ TRẬN`).
-4. **Góc dưới phải (`_p2Label`):** Trạng thái P2 (ẩn khi chơi Single Player).
-5. **Giữa màn hình (`_bannerLabel`):**
+3. **Góc dưới trái (`_p1HudBox`):** Trạng thái P1 (`P1 (WASD) [Role]: HP/MaxHP | Nộ % / SKILL SẴN (E) / SKILL ĐANG BẬT! / CẦU CỨU / TỬ TRẬN`).
+4. **Góc dưới phải (`_p2HudBox`):** Trạng thái P2 (ẩn khi chơi Single Player).
+5. **Giữa màn hình (`_bannerPanel`):**
    - Nghỉ giữa wave (`Intermission`): đếm ngược `5s` (hoặc `10s` sau wave Boss), cảnh báo nếu wave kế tiếp có Boss.
    - Bắt đầu wave: hiện thông báo rồi mờ dần (`modulate:a`).
    - Kết thúc (`GAME OVER` / `CHIẾN THẮNG`): `[SPACE/ENTER: Chơi lại | M: Đổi chế độ]`.
@@ -56,7 +56,7 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 
 ### Cơ chế Nộ & Hồi sinh
 - **Nộ (`CurrentRage` 0 → 100):** hạ 1 lính thường `+25 Nộ`; bắn trúng Boss (tuỳ lượng sát thương).
-- **Trạng thái Gục (`IsDowned` — chỉ ở Co-op):** khi `HP = 0`, xe chuyển xám, không di chuyển được trong `15s`. Đồng đội đứng trong phạm vi `32 px` liên tục `3.0s` sẽ hồi sinh với `1 HP`. Hết `15s` không ai cứu sẽ tử trận (`IsDead`).
+- **Trạng thái Gục (`IsDowned` — chỉ ở Co-op):** khi `HP = 0`, xe chuyển xám, không di chuyển được trong `15s`. Đồng đội trong phạm vi `32 px` giúp tích lũy tiến độ cứu. Khi đủ 3 giây, người gục hồi sinh với 1 HP. Ra khỏi phạm vi làm tiến độ giảm 0,8 giây mỗi giây, tối thiểu về 0. Hết `15s` không ai cứu sẽ tử trận (`IsDead`).
 - **Chế độ Single Player:** khi `HP = 0` sẽ tử trận ngay (`DiePermanently()`).
 
 ---
@@ -75,7 +75,7 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 - **Máu mặc định:** `4 HP` | **Tốc độ theo wave:** `38 + min(27, wave * 2.5)` px/s.
 - **AI thông minh:**
   - Dùng `TestMove` kiểm tra 4 hướng thoáng trước khi rẽ, tránh đâm lại tường cũ và chống kẹt góc.
-  - BaseHunter hướng về căn cứ, PlayerChaser theo người chơi gần nhất, Flanker tìm đường vòng. Sentinel có vòng xanh, lùi khi cách người chơi dưới 72 đơn vị và hướng đến điểm giữa người chơi với căn cứ khi ở xa.
+  - BaseHunter hướng về căn cứ, PlayerChaser theo người chơi gần nhất, Flanker nhắm lệch theo trục X để tiếp cận từ bên cạnh. Sentinel có vòng xanh, lùi khi cách người chơi dưới 72 đơn vị và hướng đến điểm giữa người chơi với căn cứ khi ở xa.
   - Tự bắn nhanh hơn khi phát hiện tường gạch chắn đường hoặc khi người chơi/Đại Bàng nằm thẳng hàng phía trước.
 
 ### Mini Boss — Wave 5: **IRON CRAB** (`IronCrab.cs`)
@@ -117,7 +117,7 @@ Tài liệu tổng hợp toàn bộ cơ chế, thông số, luồng màn hình v
 ---
 
 ## 7. Hệ thống Hòm Thính (`SupplyDrop.cs`)
-- Xuất hiện định kỳ mỗi `11–15s` trong lúc wave đang diễn ra.
+- Đầu đợt, game hẹn sinh hòm sau 7–11 giây. Các lần tiếp theo cách nhau 11–15 giây.
 - **Cách nhận:** Chờ hòm rơi bằng dù chạm đất → **bắn nổ hòm** → **lái xe chạm vào vật phẩm** (tồn tại `18s`, nhấp nháy trong `3s` cuối):
   1. **Xanh lá (`+`):** Hồi `+2 HP` (hoặc hồi sinh ngay nếu đang gục).
   2. **Xanh dương (`⚡`):** Cộng `+50 Nộ`.
