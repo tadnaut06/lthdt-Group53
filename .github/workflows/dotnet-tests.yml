@@ -27,3 +27,33 @@ jobs:
         run: dotnet restore "$PROJECT"
       - name: Run xUnit
         run: dotnet test "$PROJECT" --configuration Release --no-restore
+
+  godot-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install verified Godot .NET 4.7.2
+        working-directory: ${{ runner.temp }}
+        run: |
+          name=Godot_v4.7.2-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$name.zip" -o godot.zip
+          echo '129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  godot.zip' | sha256sum -c -
+          unzip -q godot.zip
+          binary=$(find . -maxdepth 2 -type f -name 'Godot*mono*' -print -quit)
+          chmod +x "$binary"
+          echo "GODOT=$PWD/$binary" >> "$GITHUB_ENV"
+      - name: Build and import game
+        run: |
+          dotnet build BattleTank.sln -m:1
+          "$GODOT" --headless --import
+      - name: Check arenas and checkpoint across processes
+        run: |
+          "$GODOT" --headless --script res://tests/godot/arenas.gd
+          "$GODOT" --headless res://tests/godot/checkpoint.tscn -- --write-world
+          "$GODOT" --headless res://tests/godot/checkpoint.tscn -- --read-world
