@@ -1,6 +1,6 @@
 # Phân tích Battle Tank
 
-TV1 và TV2 là hai phạm vi ôn tập đề xuất. Việc xác định tác giả cần dựa trên lịch sử và minh chứng thật.
+TV1 và TV2 chỉ phạm vi ôn tập theo ca sử dụng. Khi thuyết trình, Đạt trình bày thêm lưu trận và bảng điểm. Đức giải thích dữ liệu của địch được khôi phục. Xem phân công và liên kết lịch sử tại [README](../README.md).
 
 | UC | Phạm vi | Điều kiện → kết quả | Mã cần đối chiếu |
 |---|---|---|---|
@@ -21,12 +21,13 @@ TV1 và TV2 là hai phạm vi ôn tập đề xuất. Việc xác định tác g
 |---|---|---|
 |TV1 · tia kỹ năng|Với từng mục tiêu, lấy độ lệch từ gốc, chiếu lên trục dọc và ngang tia, kiểm tra tầm và bề rộng|O(n) thời gian, O(1) phụ cho phép kiểm tra. Loại mục tiêu phía sau, giữ góc xa nằm đúng biên.|
 |TV1 · chụp trạng thái|Duyệt nhóm người chơi, sao chép trạng thái từng vai. Duyệt địch và tách boss. Ghi ô gạch còn nguyên, ô bảo vệ đã mất, trạng thái đạn và vật phẩm.|O(p+e+b+f+s) cho p người, e địch, b ô, f đạn và s vật phẩm khi duyệt các nhóm và lưới. Phân biệt HP còn lại và tối đa.|
+|TV2 · thoát kẹt|Sau ít nhất 0,35 giây, nếu độ dịch chuyển dưới 2 px và còn lối thông, EnemyRecovery ưu tiên hướng vuông góc. Ứng viên thứ k được chọn thay kết quả với xác suất 1/k. Không có hướng ngang thì giữ hướng dự phòng. Khi mọi phép thăm dò đều thất bại, PickDirection trả về trước bước này.|O(1) thời gian và bộ nhớ cho bốn hướng. Kiểm tra TC75–78.|
 |TV2 · chọn hướng|Chọn mục tiêu theo chiến lược. Với mỗi hướng lấy 10 nếu thoáng, −20 nếu bị chặn, cộng tích vô hướng nhân trọng số, trừ 2,5 nếu quay đầu, cộng nhiễu đổi dấu. Giữ điểm cao nhất.|O(4) thời gian, O(1) bộ nhớ. Bằng điểm giữ hướng xét trước. Khi mọi lối bị chặn vẫn cần xử lý va chạm.|
 |TV2 · xếp hạng|Đọc danh sách, thêm kết quả, sắp điểm giảm rồi wave giảm, lấy 10 dòng đầu và lưu.|Cận trên O(n log n), O(n) bộ nhớ. Hòa điểm ở vị trí 10 ưu tiên wave cao hơn.|
 
 ## Miền và phụ thuộc
 
-13 khái niệm cần kiểm tra trong mã gồm PlayerTank, EnemyTank, IronCrab, EagleReaper, EagleBase, Bullet, SupplyCrate, SupplyPickup, Vec2, CoreGameState, CoreTileType, CoreSupplyReward và EnemyAIType. Bốn enum mô tả trạng thái, địa hình, phần thưởng và hành vi. MapDesigner.TileAt đọc địa hình cho SpawnPlanner. Các tên GameState, TankRole và SupplyRewardType ở Godot là bí danh của kiểu trong Core. Không cộng thêm mô hình mô phỏng cùng đối tượng, DTO thuần dữ liệu hay enum hai giá trị để đủ số lượng.
+Các khái niệm cần kiểm tra trong mã gồm PlayerTank, EnemyTank, IronCrab, EagleReaper, EagleBase, Bullet, SupplyCrate, SupplyPickup, Vec2, CoreGameState, CoreTileType, CoreSupplyReward và EnemyAIType. Bốn enum mô tả trạng thái, địa hình, phần thưởng và hành vi. MapDesigner.TileAt đọc địa hình cho SpawnPlanner. Các tên GameState, TankRole và SupplyRewardType ở Godot là bí danh của kiểu trong Core. Không cộng thêm mô hình mô phỏng cùng đối tượng, DTO thuần dữ liệu hay enum hai giá trị để đủ số lượng.
 
 ```mermaid
 flowchart LR
@@ -67,6 +68,7 @@ classDiagram
  Bullet ..> IEnemyTarget
  PlayerTank ..> IEnemyTarget
  ISaveStorage <|.. JsonSaveStorage
+ EnemyTank ..> EnemyRecovery
  EnemyTank ..> EnemyAIFactory
  EnemyAIFactory ..> IAIStrategy
  IAIStrategy <|.. TacticalAIStrategyBase
